@@ -12,6 +12,7 @@
 #define LOG_DIR "/config/dockview"
 #define LOG_PATH LOG_DIR "/log.txt"
 #define KEY_PATH LOG_DIR "/key.txt"
+#define GO_ID 0x420000000000D0CDULL
 #define PICTURE_SIZE (CAPSSC_JPEG_BUFFER_SIZE + 0x1000)
 
 u32 __nx_applet_type = AppletType_None;
@@ -275,6 +276,25 @@ static void read_pads(Reading *r) {
     }
 }
 
+// DockView Go sets the Discord status from the console itself. The PC must not do it too, or the game shows twice.
+static bool go_active(void) {
+    static bool active;
+    static u64 next;
+    u64 pid, now = now_ms(), n = 0;
+    if (now < next) return active;
+    next = now + 2000;
+    active = false;
+    if (!have_log || !have_pm || R_FAILED(pmdmntGetProcessId(&pid, GO_ID))) return false;
+    FsFile f;
+    char text[64] = "";                             // time, then live, idle, error, login or off
+    if (R_FAILED(fsFsOpenFile(&sd, "/config/dockview-go/status", FsOpenMode_Read, &f))) return false;
+    if (R_FAILED(fsFileRead(&f, 0, text, sizeof text - 1, FsReadOption_None, &n))) n = 0;
+    fsFileClose(&f);
+    text[n] = 0;
+    const char *state = strchr(text, '\n');
+    return active = state && (!strncmp(state, "\nlive\n", 6) || !strncmp(state, "\nidle\n", 6));
+}
+
 static void read_console(Reading *r) {
     memset(r, 0, sizeof *r);
     u8 mode = 0;
@@ -296,6 +316,7 @@ static void read_console(Reading *r) {
         }
         r->controllers_open = R_SUCCEEDED(pmdmntGetProcessId(&pid, CONTROLLER_APPLET));
     }
+    r->go = go_active();
     read_pads(r);
 }
 

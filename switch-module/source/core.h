@@ -18,6 +18,7 @@ typedef struct { PadKind kind; uint32_t colour[2]; } RawPad;   // colours: red i
 
 typedef struct {        // one reading of the console
     bool docked, charging, dark, app_running, app_focused, controllers_open;
+    bool go;            // the DockView Go add-on takes care of Discord
     int battery;
     uint64_t app_id;
     RawPad pads[MAX_PADS];

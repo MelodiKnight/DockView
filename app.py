@@ -362,7 +362,7 @@ class App(Adw.Application):
         self.choose(); self.area.changed(); self.tell_discord()
         return False
 
-    def tell_discord(self): self.discord.show(self.m.title if self.s["discord"] and self.m.docked else "", self.m.app)
+    def tell_discord(self): self.discord.show(self.m.title if self.s["discord"] and self.m.docked and not self.m.go else "", self.m.app)
 
     def choose(self):                                # menu pictures are only needed while there is no game video
         game = self.m.screen == "game" and self.m.frame          # the video, which also has the sound of the game

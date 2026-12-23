@@ -101,6 +101,7 @@ size_t core_json(const Core *c, uint64_t ms, char *out, size_t size) {
         c->now.docked ? "true" : "false", (unsigned)c->docks, core_screen(c), c->now.battery, c->now.charging ? "true" : "false", c->now.dark ? "dark" : "light", c->selected);
     put_text(&o, title);
     if (c->now.app_running) put(&o, ",\"app\":\"%016" PRIX64 "\"", c->now.app_id);
+    if (c->now.go) put(&o, ",\"go\":true");
     put(&o, ",\"games\":[");
     for (int i = 0; i < c->game_count; i++) { if (i) put(&o, ","); put_text(&o, c->games[i]); }
     put(&o, "],\"controllers\":[");

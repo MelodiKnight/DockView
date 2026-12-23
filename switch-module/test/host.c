@@ -33,6 +33,7 @@ static void checks(void) {
     r.app_running = r.app_focused = true; core_update(&c, &r, 1800); assert(!strcmp(core_screen(&c), "game"));
     core_move(&c, -1, 0); assert(c.selected == 2);                                                  // in-game presses
     r.app_focused = false; core_update(&c, &r, 1900); assert(!strcmp(core_screen(&c), "home") && c.selected == 0);
+    assert(!strstr(j, "\"go\"")); r.go = true; core_update(&c, &r, 1950); core_json(&c, 1950, j, sizeof j); assert(strstr(j, "\"go\":true"));
     core_name(n, "\x01\x9f\xff", 3, 0xAB); assert(!strcmp(n, "Game 00000000000000AB"));
     core_name(n, NULL, 0, 1); assert(!strncmp(n, "Game ", 5));
     char big[513]; for (int i = 0; i < 512; i += 2) memcpy(big + i, "é", 2);
