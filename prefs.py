@@ -133,7 +133,7 @@ class Prefs(Adw.PreferencesDialog):
                        self.toggle("hide_undocked", "Hide while undocked", "Comes back when you dock")),
             self.group("Docking", self.toggle("animation", "Docking animation"), self.toggle("click", "Docking sound")),
             *([self.group("Discord", self.toggle("discord", "Show my game on Discord", "Your friends see what you play while docked. Needs the Discord app"), self.hook_row(),
-                about="With a webhook, DockView posts each icon from your Switch once into that channel and shows it on your profile, for homebrew too. Make one in Discord: Edit Channel → Integrations → Webhooks. Keep the link private.")] if APP_ID else []),
+                about="With a webhook, your profile shows the icons from your Switch, for homebrew too. DockView stores each one as the webhook's picture, so make a new one just for this: Edit Channel → Integrations → Webhooks. Keep the link private.")] if APP_ID else []),
             self.group("Keyboard", *keys), self.group("", reset))
 
     # ---------- behaviour ----------

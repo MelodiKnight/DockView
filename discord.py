@@ -61,12 +61,12 @@ PICTURE = "https://cdn.discordapp.com/app-icons/{}/{}.png?size=512"
 def plain(name): return "".join(c for c in name.casefold().replace("&", "and") if c.isalnum())
 
 
-def fetch(url, body=None, headers={}):
+def fetch(url, body=None, headers={}, method=None):
     import ssl
     safe = ssl.create_default_context()
     try: import certifi; safe.load_verify_locations(certifi.where())         # packaged apps on macOS bring their own
     except ImportError: pass
-    with urllib.request.urlopen(urllib.request.Request(url, body, {"User-Agent": "game-activity/1.0", **headers}), timeout=15, context=safe) as f: return f.read()
+    with urllib.request.urlopen(urllib.request.Request(url, body, {"User-Agent": "game-activity/1.0", **headers}, method=method), timeout=15, context=safe) as f: return f.read()
 
 
 class Pictures:
@@ -114,14 +114,16 @@ def webhook(text):
 
 
 class Icons:
-    """The console's own icon for whatever is running, homebrew too. Discord only takes links, so each icon is posted once
-    to a channel of the user, through a webhook. Links to pictures there end after a day; asking for the message gives a new one."""
+    """The console's own icon for whatever is running, homebrew too. Discord only takes links, and links to pictures in its
+    channels end after a day. So the icon becomes the profile picture of the user's webhook: older ones stay online there."""
+    LINK = "https://cdn.discordapp.com/avatars/{}/{}.png?size=512"
+
     def __init__(self, folder, ask):
         self.path, self.ask, self.hook = os.path.join(folder, "sent-icons.json"), ask, ""       # ask: app id -> JPEG
-        self.data = {"hook": "", "sent": {}, "apps": {}}                    # sent: picture -> message, link. apps: app id -> picture
+        self.data = {"hook": "", "sent": {}, "apps": {}}                    # sent: picture -> link. apps: app id -> picture
         try:
             with open(self.path, encoding="utf-8") as f: got = json.load(f)
-            if isinstance(got["hook"], str) and all(len(v) == 2 for v in got["sent"].values()) and isinstance(got["apps"], dict): self.data = got
+            if isinstance(got["hook"], str) and all(isinstance(v, str) for v in got["sent"].values()) and isinstance(got["apps"], dict): self.data = got
         except (OSError, ValueError, TypeError, KeyError, AttributeError): pass
 
     def save(self):
@@ -130,25 +132,19 @@ class Icons:
             os.replace(self.path + ".new", self.path)
         except OSError: pass
 
-    @staticmethod
-    def link(message):
-        try: return str(message["id"]), str(message["attachments"][0]["url"])
-        except (KeyError, IndexError, TypeError): raise OSError("strange answer about the icon")
+    def send(self, hook, jpeg):
+        body = json.dumps({"avatar": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()}).encode()
+        name = json.loads(fetch(hook, body, {"Content-Type": "application/json"}, "PATCH")).get("avatar")
+        if not (isinstance(name, str) and re.fullmatch(r"\w{8,80}", name, re.ASCII)): raise OSError("strange answer about the icon")
+        return self.LINK.format(hook.split("/")[-2], name)
 
-    @staticmethod
-    def lasts(url):
-        """Whether the link still works for an hour. The end is in the link, as a hexadecimal time."""
-        m = re.search(r"[?&]ex=([0-9a-f]+)", url)
-        return bool(m) and int(m[1], 16) > time.time() + 3600
+    def online(self, link):
+        try: fetch(link)
+        except urllib.error.HTTPError as e: return e.code not in (404, 410)
+        except OSError: pass                        # no answer says nothing about the picture
+        return True
 
-    def send(self, hook, game, jpeg):
-        line = "----" + hashlib.sha256(jpeg).hexdigest()[:32]
-        words = json.dumps({"content": game[:200], "allowed_mentions": {"parse": []}, "flags": 4096})       # no mentions, no notification
-        body = (f'--{line}\r\nContent-Disposition: form-data; name="payload_json"\r\nContent-Type: application/json\r\n\r\n{words}\r\n'
-                f'--{line}\r\nContent-Disposition: form-data; name="files[0]"; filename="icon.jpg"\r\nContent-Type: image/jpeg\r\n\r\n').encode() + jpeg + f"\r\n--{line}--\r\n".encode()
-        return self.link(json.loads(fetch(hook + "?wait=true", body, {"Content-Type": "multipart/form-data; boundary=" + line})))
-
-    def of(self, app, game):
+    def of(self, app):
         hook = self.hook
         if not (app and self.ask and hook): return None
         place = hook.split("/")[-2]
@@ -158,19 +154,14 @@ class Icons:
             try: jpeg = self.ask(app); break
             except (OSError, ValueError) as e: jpeg = None; print("discord: no icon from the Switch:", e, flush=True)
         name = hashlib.sha256(jpeg).hexdigest() if jpeg else self.data["apps"].get(app)
-        got = self.data["sent"].get(name)
-        if got and self.lasts(got[1]): self.data["apps"][app] = name; return got[1]
-        try:
-            if got:
-                try: got = self.link(json.loads(fetch(f"{hook}/messages/{got[0]}")))
-                except urllib.error.HTTPError as e:
-                    if e.code != 404: raise
-                    got = None                      # someone deleted the message
-            if not got and jpeg: got = self.send(hook, game, jpeg)
-        except (OSError, ValueError) as e: print("discord: icon not posted:", e, flush=True); return None
-        if not got: return None
-        self.data["sent"][name] = got; self.data["apps"][app] = name; self.save()
-        return got[1]
+        link = self.data["sent"].get(name)
+        if link and not self.online(link): link = None
+        if not link:
+            if not jpeg: return None
+            try: link = self.send(hook, jpeg)
+            except (OSError, ValueError) as e: print("discord: icon not sent:", e, flush=True); return None
+        self.data["sent"][name] = link; self.data["apps"][app] = name; self.save()
+        return link
 
 
 def activity(game, since, below=False, picture=None):
@@ -199,7 +190,7 @@ class Discord(threading.Thread):
         self.icons.hook = hook; self.redo = True; self.change.set()
 
     def send(self, line, game):
-        picture = (self.icons.of(self.app, game) or self.pictures.of(game)) if game else None
+        picture = (self.icons.of(self.app) or self.pictures.of(game)) if game else None
         def put(below): return line.ask(1, {"cmd": "SET_ACTIVITY", "nonce": str(next(self.count)), "args": {"pid": os.getpid(), "activity": activity(game, self.since, below, picture)}})
         if (put(False).get("data") or {}).get("name") != game[:128].ljust(2) and game: put(True)
 

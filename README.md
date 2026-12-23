@@ -139,7 +139,7 @@ Flatpak: `flatpak uninstall io.github.MelodiKnight.dockview`. Script: `./install
 - The module changes no settings. It only writes its own log, `config/dockview/log.txt`.
 - "Find my Switch" asks every address on your home network, and only when you press it.
 
-Discord activity is off until you turn it on. Then the game's name and how long you've played go to the Discord app on your computer, only while you're docked. The icon can come straight from your console, homebrew included: make a webhook in a Discord server of your own (*Edit Channel → Integrations → Webhooks*) and paste its link into the settings. DockView posts each icon there once. The link is stored in `settings.json`; keep it private, because anyone who has it can post in that channel.
+Discord activity is off until you turn it on. Then the game's name and how long you've played go to the Discord app on your computer, only while you're docked. The icon can come straight from your console, homebrew included: make a new webhook in a Discord server of your own (*Edit Channel → Integrations → Webhooks*) and paste its link into the settings. DockView stores each icon as that webhook's profile picture; anyone with the picture's link can open it. The link is stored in `settings.json`; keep it private, because anyone who has it can post in that channel.
 
 Without a webhook, homebrew has no icon. For games, DockView then fetches two public lists of games about once a week and looks your game up on your own computer. The list in `data/` only has links to Nintendo's own server, made from [titledb](https://github.com/blawar/titledb).
 
