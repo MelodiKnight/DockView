@@ -1,9 +1,9 @@
 <p align="center"><img src="docs/banner.png" alt="DockView: dock your console, see it on your PC"></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Linux-GTK%204-35e0c2?style=flat-square&labelColor=15163a" alt="Linux, GTK 4">
-  <img src="https://img.shields.io/badge/Python-3-7b5cff?style=flat-square&labelColor=15163a" alt="Python 3">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-ff8ab0?style=flat-square&labelColor=15163a" alt="MIT licence"></a>
+  <img src="https://img.shields.io/badge/Linux-GTK%204-0ab9e6?style=flat-square&labelColor=12141d" alt="Linux, GTK 4">
+  <img src="https://img.shields.io/badge/Python-3-ff3c28?style=flat-square&labelColor=12141d" alt="Python 3">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-6b7280?style=flat-square&labelColor=12141d" alt="MIT licence"></a>
 </p>
 
 <p align="center">
@@ -15,8 +15,8 @@
   <a href="#install">Install</a> &nbsp;·&nbsp; <a href="#make-it-yours">Make it yours</a> &nbsp;·&nbsp; <a href="#keys">Keys</a> &nbsp;·&nbsp; <a href="#privacy">Privacy</a> &nbsp;·&nbsp; <a href="#how-it-works">How it works</a>
 </p>
 
-<p align="center"><img src="docs/docking.gif" width="800" alt="The console slides into the dock, and its picture rises out and fills the window"></p>
-<p align="center"><sub>The app's own docking animation. The little game is made up for this page.</sub></p>
+<p align="center"><img src="docs/docking.gif" width="640" alt="The console slides into the dock, and its picture rises out and fills the window"></p>
+<p align="center"><sub>The app's own docking animation, with real gameplay streamed from the console. Game shown: Hollow Knight: Silksong, © Team Cherry.</sub></p>
 
 > [!IMPORTANT]
 > **Unofficial. Not affiliated with, authorised or endorsed by Nintendo.** Nintendo Switch and Joy-Con are trademarks of Nintendo.
@@ -124,7 +124,7 @@ texture object, because GTK may keep a copy of what a texture showed first.
 
 **Module test on a PC:** `cd switch-module && gcc -D_GNU_SOURCE test/host.c source/core.c source/net.c -lpthread -o /tmp/host && /tmp/host`
 
-**The pictures on this page:** `python3 docs/make_pictures.py` draws the banner and GIFs with the app's own code.
+**The pictures on this page:** `python3 docs/make_pictures.py` draws the banner and GIFs with the app's own code. The game pictures in `docs/` belong to Team Cherry and are not covered by the licence below.
 
 </details>
 
@@ -143,4 +143,4 @@ Run it again after a MacShell update. `--remove` takes it out.
 
 ## Licence
 
-MIT, see [`LICENSE`](LICENSE). `upscaler/ArtCNN_C4F16_DS.glsl` is MIT, © 2024 Joao Chrisostomo and Kacper Michajłow, with its licence in the file.
+MIT, see [`LICENSE`](LICENSE), except for the game pictures in `docs/`. `upscaler/ArtCNN_C4F16_DS.glsl` is MIT, © 2024 Joao Chrisostomo and Kacper Michajłow, with its licence in the file.
