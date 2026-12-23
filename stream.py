@@ -140,6 +140,7 @@ class Stream:
                 if not data and self.up.ok: self.last = time.monotonic(); continue   # skipped, but the connection is alive
                 if not data: p.kill(); break         # the next try works without it
             elif len(data := p.stdout.read(size)) < size: break
+            if not isinstance(data, Picture): data = Picture.raw(data, bool(self.up and self.up.glow))
             self.last = time.monotonic()
             with self.lock:
                 self.newest = (data, p)   # replaces a frame that was not shown yet
@@ -152,7 +153,7 @@ class Stream:
         with self.lock: got, self.newest, self.pending = self.newest, None, False
         if got and got[1] is self.proc:              # ignore frames from a stopped stream
             self.said = None
-            self.on_frame(got[0] if isinstance(got[0], Picture) else Picture.raw(got[0]))
+            self.on_frame(got[0])
         return False
 
     def _ended(self, p, errors):

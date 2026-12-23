@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/banner.png" alt="DockView: dock your console, see it on your PC"></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Linux-GTK%204-0ab9e6?style=flat-square&labelColor=12141d" alt="Linux, GTK 4">
+  <img src="https://img.shields.io/badge/Linux%20%C2%B7%20Windows%20%C2%B7%20Mac-GTK%204-0ab9e6?style=flat-square&labelColor=12141d" alt="Linux, Windows and Mac, GTK 4">
   <img src="https://img.shields.io/badge/Python-3-ff3c28?style=flat-square&labelColor=12141d" alt="Python 3">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-6b7280?style=flat-square&labelColor=12141d" alt="MIT licence"></a>
 </p>
@@ -43,12 +43,15 @@ Pick the background, the dock and the accent colour. The controllers can take th
 
 ## Install
 
-### What you need
+**On the console**, whatever computer you use: Atmosphère, [SysDVR](https://github.com/exelix11/SysDVR) in RTSP mode for game video,
+and the module from this project for everything else.
 
-**PC:** Linux with Python 3, GTK 4, libadwaita, PyGObject, pycairo, numpy, Pillow and ffmpeg, plus `pacat` (PulseAudio or PipeWire) for sound.
-Enlarging on the graphics card also needs a C compiler, pkg-config, libplacebo, Vulkan headers and libjpeg-turbo.
+### 1. Get the app
 
-**Console:** Atmosphère, [SysDVR](https://github.com/exelix11/SysDVR) in RTSP mode for game video, and the module from this project for everything else.
+#### 🐧 Linux
+
+You need Python 3, GTK 4, libadwaita, PyGObject, pycairo, numpy, Pillow and ffmpeg, plus `pacat` (PulseAudio or PipeWire) for sound.
+Enlarging on the graphics card also needs a C compiler, pkg-config, libplacebo, Vulkan headers and libjpeg-turbo. Then run `./install.sh`.
 
 <details>
 <summary><b>Everything in one command on Arch</b></summary>
@@ -59,9 +62,25 @@ sudo pacman -S --needed python gtk4 libadwaita python-gobject python-cairo pytho
 
 </details>
 
-### Set it up
+#### 🪟 Windows and 🍎 Mac
 
-1. On the PC, run `./install.sh`, then start DockView once. It makes your secret key, `~/.local/share/dockview/key.txt`.
+> [!NOTE]
+> **New, and not yet tried with a real console.** Both are built and checked automatically with a pretend one.
+> [Tell us how it runs for you](../../issues/new?template=feedback.yml), good or bad.
+
+| | Windows | Mac with Apple chip |
+|---|---|---|
+| **Download** | `DockView-windows` | `DockView-mac` |
+| **Where** | [Finished builds](../../actions/workflows/apps.yml): open the newest one with a green tick, then scroll to *Artifacts* | the same place |
+| **Install** | Unpack it anywhere and open `DockView.exe` | Open the `.dmg` and drag DockView to Applications |
+| **For games** | `winget install Gyan.FFmpeg` | `brew install ffmpeg` |
+| **First start** | *More info → Run anyway* | *System Settings → Privacy & Security → Open Anyway* |
+
+The warning at the first start appears because the apps aren't signed. There's no AI upscaling on Windows and Mac yet: the processor enlarges the picture instead.
+
+### 2. Connect the console
+
+1. Start DockView once. It makes your secret key, `key.txt`: in `~/.local/share/dockview` on Linux, or press *Show* in the settings on Windows and Mac.
 2. Build the module with Docker:
 
        cd switch-module

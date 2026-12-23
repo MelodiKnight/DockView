@@ -1,0 +1,29 @@
+name: Feedback or problem
+description: Tell us how DockView runs on your computer
+body:
+  - type: markdown
+    attributes:
+      value: "Please leave out your `key.txt` and your network addresses. We can't help with modifying a console."
+  - type: dropdown
+    id: system
+    attributes: {label: Your computer, options: [Windows, "Mac with Apple chip", "Mac with Intel chip", Linux]}
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes: {label: System version, placeholder: "Windows 11, macOS 26, Arch..."}
+  - type: checkboxes
+    id: works
+    attributes:
+      label: "What works?"
+      options:
+        - label: The app opens
+        - label: It finds the console
+        - label: It notices docking and undocking
+        - label: Home screen picture
+        - label: Home screen sound
+        - label: Game picture
+        - label: Game sound
+  - type: textarea
+    id: what
+    attributes: {label: "What happened, and what did you expect?"}
+    validations: {required: true}

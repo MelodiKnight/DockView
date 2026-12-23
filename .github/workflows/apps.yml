@@ -23,9 +23,11 @@ jobs:
       - name: Check from source
         run: python app.py --selfcheck check/source
       - name: Build
+        id: build
+        if: ${{ !cancelled() }}
         run: python packaging/build.py
       - name: Check the finished app
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: pwsh
         run: |
           $env:PATH = "C:\Windows\system32;C:\Windows"
@@ -53,10 +55,11 @@ jobs:
       - name: Check from source
         run: ../venv/bin/python app.py --selfcheck check/source
       - name: Build
+        id: build
         if: ${{ !cancelled() }}
         run: ../venv/bin/python packaging/build.py
       - name: Check the finished app
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           env -i HOME="$HOME" PATH=/usr/bin:/bin TMPDIR="$TMPDIR" dist/DockView.app/Contents/MacOS/DockView --selfcheck "$PWD/check/app"
       - uses: actions/upload-artifact@v4

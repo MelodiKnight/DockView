@@ -265,7 +265,8 @@ class App(Adw.Application):
         if self.s["start_full"]: self.win.fullscreen()
         self.win.present()
         hosts, port = (["127.0.0.1"], self.fake.port) if self.fake else (self.args.ip or self.s.hosts(), PORT)
-        self.link = Link(hosts, port, lambda s: GLib.idle_add(self.on_state, s), lambda: GLib.idle_add(self.on_lost))
+        self.link = Link(hosts, port, lambda s: GLib.idle_add(self.on_state, s, priority=GLib.PRIORITY_DEFAULT),
+                         lambda: GLib.idle_add(self.on_lost, priority=GLib.PRIORITY_DEFAULT))       # never behind the drawing, also on a slow computer
         self.link.start()
         self.pulse = Pulse(self.link); self.pulse.start()
         GLib.timeout_add(200, self.unplugged)
