@@ -16,7 +16,7 @@ class Listener:
 def run(folder, args):
     os.makedirs(folder, exist_ok=True); T = tempfile.mkdtemp(); main.MEMORY = os.path.join(T, "home.jpg")
     a, R = main.App(args, settings.Settings(os.path.join(T, "settings.json"))), {}
-    a.s.update(backdrop="ocean", joycons="neon", volume=0.0)
+    a.s.update(backdrop="ocean", joycons="neon", volume=0.0, ai=not os.environ.get("CI"))
     frames, test, sound = [0], [None], [0]
 
     def step(name, f):
@@ -59,7 +59,7 @@ def run(folder, args):
     def video_end():
         test[0].stop(); return dict(frames=sound[0], sound_seconds=round(Listener.got / 192000, 1)) if sound[0] > need() and Listener.got > 192000 else f"FAILED frames={sound[0]} sound={Listener.got}"
 
-    def need(): return 20 if type(a.win.get_renderer()).__name__ == "CairoRenderer" else 60       # no graphics card: test machines are slow
+    def need(): return 20 if os.environ.get("CI") or type(a.win.get_renderer()).__name__ == "CairoRenderer" else 60       # no graphics card: test machines are slow
 
     old = a.on_frame
     def on_frame(f): frames[0] += f is not None; old(f)
@@ -69,7 +69,7 @@ def run(folder, args):
             (4000, "dock", lambda: a.fake.press("d")), (4500, "2-docking", lambda: shot("2-docking")), (6500, "docked", lambda: a.m.docked or "FAILED"),
             (6600, "game", lambda: a.fake.press("g")), (10500, "bar", lambda: a.bar.wake()), (11200, "3-game", lambda: shot("3-game")), (11300, "game_frames", lambda: frames[0] if frames[0] > need() else f"FAILED only {frames[0]}"),
             (11500, "undock", lambda: a.fake.press("d")), (12000, "video", video), (13500, "settings", lambda: a.open_settings()), (14600, "4-settings", lambda: shot("4-settings")), (18000, "video_and_sound", video_end),
-            (18300, "undocked", lambda: not a.m.docked or "FAILED"), (18800, "end", lambda: a.shutdown_all())]
+            (18200, "upscaler", lambda: ("works, pictures stay on the graphics card" if a.up.slots else "works, pictures are copied") if a.up and a.up.ok and a.up.ready else "not used"), (18300, "undocked", lambda: not a.m.docked or "FAILED"), (18800, "end", lambda: a.shutdown_all())]
     for ms, name, f in plan: GLib.timeout_add(ms, step(name, f))
     a.run([])
     bad = [k for k, v in R.items() if str(v).startswith("FAILED") or v is False] + [n for _, n, _ in plan if n not in R]

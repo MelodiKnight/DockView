@@ -13,3 +13,7 @@ switch-module/sd/
 packaging/build/
 dist/
 check/
+build-flatpak/
+.flatpak-builder/
+repo/
+*.flatpak

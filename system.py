@@ -3,14 +3,15 @@ import os, shutil, socket, struct, subprocess, sys, time
 
 WINDOWS, MAC = sys.platform == "win32", sys.platform == "darwin"
 LINUX = not (WINDOWS or MAC)
+FLATPAK = os.environ.get("FLATPAK_ID")               # set when running inside a Flatpak
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def data_folder():
     """Where the key and settings live: next to the app on Linux, in the user's own app folder elsewhere."""
-    if LINUX: return HERE
-    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser(r"~\AppData\Local") if WINDOWS else os.path.expanduser("~/Library/Application Support")
-    path = os.path.join(base, "DockView"); os.makedirs(path, mode=0o700, exist_ok=True)
+    if LINUX and not FLATPAK: return HERE
+    base = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share") if FLATPAK else os.environ.get("LOCALAPPDATA") or os.path.expanduser(r"~\AppData\Local") if WINDOWS else os.path.expanduser("~/Library/Application Support")
+    path = base if FLATPAK else os.path.join(base, "DockView"); os.makedirs(path, mode=0o700, exist_ok=True)
     return path
 
 

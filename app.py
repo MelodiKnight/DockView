@@ -224,7 +224,7 @@ class Bar(Gtk.Revealer):
 
 class App(Adw.Application):
     def __init__(self, args, saved=None):
-        super().__init__(application_id="local.dockview")
+        super().__init__(application_id=system.FLATPAK or "local.dockview")
         self.args, self.m, self.win = args, screens.Model(), None
         self.fake = FakeSwitch() if args.demo else None
         self.s, self.prefs, self.link, self.menus, self.sound2 = saved or settings.Settings(), None, None, None, None

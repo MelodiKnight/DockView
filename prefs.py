@@ -6,7 +6,7 @@ from gi.repository import Adw, Gdk, GLib, Gtk
 import link
 import settings as st
 from discord import APP_ID
-from system import DATA, LINUX, show_folder
+from system import DATA, FLATPAK, LINUX, show_folder
 
 KEYS = [("Fullscreen", "F"), ("Mute", "M"), ("Volume", "↑  ↓"), ("Screenshot", "P"), ("Smooth or sharp games", "T"), ("Settings", ","), ("Quit", "Q")]
 
@@ -56,7 +56,7 @@ class Prefs(Adw.PreferencesDialog):
         self.find = self.action("Find my Switch", "Looks through your home network, if its address changed", "Search", self.do_find)
         return self.page("Switch", "network-wired-symbolic", self.group("", self.status),
             self.group("Addresses", *self.rows.values(), about="Shown on your Switch under System Settings → Internet → Connection Status. One is enough if you only use one."),
-            self.group("", self.test, self.find, *([] if LINUX else [self.action("Key for your Switch", "key.txt goes on the SD card, into config/dockview", "Show", lambda: show_folder(DATA))])))
+            self.group("", self.test, self.find, *([] if LINUX and not FLATPAK else [self.action("Key for your Switch", "key.txt goes on the SD card, into config/dockview", "Show", lambda: show_folder(DATA))])))
 
     def entry(self, key, title):
         r = Adw.EntryRow(title=title, text=self.s[key], show_apply_button=True, input_purpose=Gtk.InputPurpose.FREE_FORM)

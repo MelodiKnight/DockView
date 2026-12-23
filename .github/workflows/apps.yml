@@ -2,7 +2,7 @@ name: Downloads
 on:
   workflow_dispatch:
   push:
-    branches: ["build/**"]
+    branches: ["build/windows-mac"]
     tags: ["v*"]
 permissions:
   contents: write      # only used to add the finished files to a release

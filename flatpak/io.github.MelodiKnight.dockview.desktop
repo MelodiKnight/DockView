@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=DockView
+Comment=Shows your docked console in a window
+Exec=dockview
+Icon=io.github.MelodiKnight.dockview
+Terminal=false
+Categories=Game;
+Keywords=dock;stream;console;
+StartupWMClass=io.github.MelodiKnight.dockview
+StartupNotify=true

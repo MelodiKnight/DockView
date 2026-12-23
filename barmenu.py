@@ -6,7 +6,7 @@ app's "menu" action. Entries: l label, k shortcut or value, c ticked, do command
 import json, os
 import settings as st
 from discord import APP_ID
-from system import LINUX
+from system import FLATPAK, LINUX
 
 FOLDER = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "dockview")
 ACCENT_NAMES = dict(zip(st.ACCENTS, ("Blue", "Red", "Green", "Purple", "Orange", "Pink", "Yellow")))
@@ -53,7 +53,7 @@ class BarMenu:
 
     def publish(self):
         """Tell MacShell what the menu looks like now. Cheap when nothing changed."""
-        if not LINUX: return
+        if not LINUX or FLATPAK: return              # MacShell looks for the normally installed app
         text = json.dumps(describe(self.app), ensure_ascii=False)
         if text == self.last: return
         try:

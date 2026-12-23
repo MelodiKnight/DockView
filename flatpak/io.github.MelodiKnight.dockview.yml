@@ -1,0 +1,40 @@
+# Build: flatpak-builder --user --install-deps-from=flathub --force-clean build-flatpak flatpak/io.github.MelodiKnight.dockview.yml
+id: io.github.MelodiKnight.dockview
+runtime: org.gnome.Platform
+runtime-version: "51"
+sdk: org.gnome.Sdk
+command: dockview
+finish-args:
+  - --share=network                 # the console
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri                    # graphics card
+  - --socket=pulseaudio
+  - --filesystem=xdg-pictures/DockView:create        # screenshots
+  - --filesystem=xdg-run/discord-ipc-0               # Discord activity, if turned on
+  - --filesystem=xdg-run/app/com.discordapp.Discord:ro
+cleanup: [/include, /lib/pkgconfig, "*.a", "*.la"]
+modules:
+  - name: libplacebo
+    buildsystem: meson
+    config-opts: [-Dvulkan=enabled, -Dshaderc=enabled, -Dglslang=disabled, -Dopengl=disabled, -Dlcms=disabled, -Ddemos=false, -Dtests=false, --buildtype=release]
+    sources:
+      - {type: git, url: "https://code.videolan.org/videolan/libplacebo.git", tag: v7.387.0, commit: 451d8ea5661c868562725e6500deda7fdd4e9a1e}
+  - name: python-parts
+    buildsystem: simple
+    build-options: {build-args: [--share=network]}
+    build-commands: ["pip3 install --prefix=/app --no-cache-dir --only-binary=:all: numpy pillow"]
+  - name: dockview
+    buildsystem: simple
+    build-commands:
+      - install -d /app/share/dockview/upscaler /app/bin
+      - install -m644 *.py LICENSE /app/share/dockview/
+      - install -m644 upscaler/*.glsl /app/share/dockview/upscaler/
+      - cc -O3 upscaler/upscale.c -o /app/share/dockview/upscaler/upscale $(pkg-config --cflags --libs libplacebo vulkan libturbojpeg)
+      - install -m755 flatpak/dockview.sh /app/bin/dockview
+      - install -Dm644 icons/dockview.svg /app/share/icons/hicolor/scalable/apps/io.github.MelodiKnight.dockview.svg
+      - install -Dm644 flatpak/io.github.MelodiKnight.dockview.desktop -t /app/share/applications
+      - install -Dm644 flatpak/io.github.MelodiKnight.dockview.metainfo.xml -t /app/share/metainfo
+    sources:
+      - {type: dir, path: .., skip: [.git, build-flatpak, .flatpak-builder, dist, check]}

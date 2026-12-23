@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.MelodiKnight.dockview</id>
+  <name>DockView</name>
+  <summary>See your docked console in a window</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.melodiknight"><name>MelodiKnight</name></developer>
+  <description>
+    <p>Put your console in its dock, and it appears in a window on your PC: games, menus and sound, over your home network, without a capture card.</p>
+    <p>Unofficial, and only for consoles that can already run homebrew.</p>
+  </description>
+  <launchable type="desktop-id">io.github.MelodiKnight.dockview.desktop</launchable>
+  <url type="homepage">https://github.com/MelodiKnight/dockview</url>
+  <url type="bugtracker">https://github.com/MelodiKnight/dockview/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="0.9.0" date="2026-12-23"/></releases>
+</component>
