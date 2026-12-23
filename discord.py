@@ -1,7 +1,7 @@
 """Shows the game you play on your Discord profile, through the Discord app on this computer. Off unless you turn it on."""
 import itertools, json, os, struct, sys, threading, time
 
-APP_ID = os.environ.get("DOCKVIEW_DISCORD_ID", "")       # the number of the application at discord.com/developers; it is not a secret
+APP_ID = os.environ.get("DOCKVIEW_DISCORD_ID", "1585396236863938602")       # the number of the application at discord.com/developers; it is not a secret
 EVERY = 5                                                # Discord does not want changes more often
 FOLDERS = ("", "app/com.discordapp.Discord", "snap.discord", ".flatpak/dev.vencord.Vesktop/xdg-run")
 

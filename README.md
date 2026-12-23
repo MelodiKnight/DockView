@@ -31,6 +31,7 @@
 | ⚡ **Knows when you dock** | Opens the picture when you dock, and notices when you undock |
 | 🎮 **Games and menus** | Games as 30 fps video, menus as clean pictures, both with sound |
 | ✨ **Sharper in 1080p** | Enlarged on your graphics card, with AI if you like ([ArtCNN](https://github.com/Artoriuz/ArtCNN)) |
+| 💬 **Discord activity** | Shows the game you're playing on your profile, if you turn it on |
 | 🪶 **Light** | Pictures stay on the graphics card, and scaling pauses while the window is hidden |
 
 ## Make it yours
@@ -118,6 +119,8 @@ The warning at the first start appears because the apps aren't signed. There's n
 - Ports 6971 (menu pictures) and 6972 (menu sound) need the key, but the key and pictures can be read by someone who can watch the traffic.
 - The module changes no settings. It only writes its own log, `config/dockview/log.txt`.
 - "Find my Switch" asks every address on your home network, and only when you press it.
+
+Discord activity is off until you turn it on. Then the game's name and how long you've played go to the Discord app on your computer, only while you're docked.
 
 `key.txt`, `settings.json` and `home.jpg` (a picture of your home screen) are private and listed in `.gitignore`.
 
