@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the README's banner and GIFs from the app's own drawing code. Needs ffmpeg and rsvg.
+"""Makes the README's banner and GIFs and the link preview from the app's own drawing code. Needs ffmpeg and rsvg.
 
     make_pictures.py [FOLDER OF RECORDED FRAMES, 25 per second]"""
 import os, subprocess, sys, tempfile
@@ -68,28 +68,50 @@ def looks():
             yield im
 
 
-def banner():
-    W, H = 1600, 520
-    im = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); c = cairo.Context(im)
-    sc.path(c, 0, 0, W, H, 40); c.clip()
+def backdrop(c, W, H, *glows):
     g = cairo.LinearGradient(0, 0, W, H)
     for k, h in ((0, "#0c0d13"), (.55, "#12141d"), (1, "#171820")): g.add_color_stop_rgba(k, *sc.rgb(h))
     c.set_source(g); c.paint()
-    sc.glow(c, 930, 300, 470, BLUE, .42, .85); sc.glow(c, 1450, 260, 470, RED, .40, .85)
-    c.save(); c.translate(1185, 40); game = Game()       # the picture rising out of the dock
+    for g in glows: sc.glow(c, *g, .85)
+
+
+def console(c, cx, top, scale=1.0):                  # the picture rising out of the dock
+    c.save(); c.translate(cx, top); c.scale(scale, scale); game = Game()
     s = .36; x, y = -1280 * s / 2, 22
     sc.glow(c, 0, 380, 330, "#000000", .7, .16)
     c.save(); sc.path(c, x - 7, y - 7, 1280 * s + 14, 720 * s + 14, 26); c.set_source_rgba(*sc.rgb("#0a0b12")); c.fill()
     sc.path(c, x, y, 1280 * s, 720 * s, 20); c.clip(); c.translate(x, y); pic = game.surface(); c.scale(1280 * s / pic.get_width(), 720 * s / pic.get_height()); c.set_source_surface(pic); c.get_source().set_filter(cairo.FILTER_BEST); c.paint(); c.restore()
     sc.shade(c, -165, 318, 330, 92, 22, "#f4f5fb", "#bfc4d8"); sc.box(c, -60, 354, 120, 10, 5, "#1a1c2c"); sc.dot(c, 138, 388, 4.5, "#2fd07a"); c.restore()
-    png = tempfile.mktemp(suffix=".png"); subprocess.run(["rsvg-convert", "-w", "116", os.path.join(os.path.dirname(HERE), "icons", "dockview.svg"), "-o", png], check=True)
-    c.set_source_surface(cairo.ImageSurface.create_from_png(png), 88, 92); c.paint(); os.remove(png)
-    def words(s, x, y, size, weight, col, a=1):
-        lay = PangoCairo.create_layout(c); f = Pango.FontDescription("Rubik, Noto Sans"); f.set_absolute_size(size * Pango.SCALE); f.set_weight(weight)
-        lay.set_font_description(f); lay.set_text(s, -1); c.move_to(x, y - lay.get_baseline() / Pango.SCALE); c.set_source_rgba(*sc.rgb(col, a)); PangoCairo.show_layout(c, lay); c.new_path()
-    words("DockView", 90, 316, 104, Pango.Weight.BOLD, "#ffffff"); words("Dock your console. See it on your PC.", 95, 374, 34, Pango.Weight.NORMAL, "#ffffff", .85)
-    words("No capture card  ·  Linux  ·  Open source", 95, 424, 24, Pango.Weight.NORMAL, BLUE)
+
+
+def icon(c, x, y, size):
+    png = tempfile.mktemp(suffix=".png"); subprocess.run(["rsvg-convert", "-w", str(size), os.path.join(os.path.dirname(HERE), "icons", "dockview.svg"), "-o", png], check=True)
+    c.set_source_surface(cairo.ImageSurface.create_from_png(png), x, y); c.paint(); os.remove(png)
+
+
+def words(c, s, x, y, size, weight, col, a=1):
+    lay = PangoCairo.create_layout(c); f = Pango.FontDescription("Rubik, Noto Sans"); f.set_absolute_size(size * Pango.SCALE); f.set_weight(weight)
+    lay.set_font_description(f); lay.set_text(s, -1); c.move_to(x, y - lay.get_baseline() / Pango.SCALE); c.set_source_rgba(*sc.rgb(col, a)); PangoCairo.show_layout(c, lay); c.new_path()
+
+
+def banner():
+    W, H = 1600, 520
+    im = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); c = cairo.Context(im)
+    sc.path(c, 0, 0, W, H, 40); c.clip()
+    backdrop(c, W, H, (930, 300, 470, BLUE, .42), (1450, 260, 470, RED, .40)); console(c, 1185, 40); icon(c, 88, 92, 116)
+    words(c, "DockView", 90, 316, 104, Pango.Weight.BOLD, "#ffffff"); words(c, "Dock your console. See it on your PC.", 95, 374, 34, Pango.Weight.NORMAL, "#ffffff", .85)
+    words(c, "No capture card  ·  Linux  ·  Open source", 95, 424, 24, Pango.Weight.NORMAL, BLUE)
     im.write_to_png(os.path.join(HERE, "banner.png"))
 
 
-if __name__ == "__main__": banner(); gif("docking.gif", docking(*sys.argv[1:2]), small=True); gif("looks.gif", looks())
+def social():
+    """The preview when someone posts the link: GitHub, Settings, Social preview. Shown small, so few and big words."""
+    im, c = canvas(1280, 640)
+    backdrop(c, 1280, 640, (650, 360, 470, BLUE, .46), (1230, 300, 470, RED, .44)); console(c, 925, 56, 1.2); icon(c, 68, 104, 128)
+    words(c, "DockView", 70, 356, 104, Pango.Weight.BOLD, "#ffffff")
+    words(c, "Dock your console.", 75, 424, 42, Pango.Weight.NORMAL, "#ffffff", .9); words(c, "See it on your PC.", 75, 476, 42, Pango.Weight.NORMAL, "#ffffff", .9)
+    words(c, "No capture card needed", 75, 540, 32, Pango.Weight.MEDIUM, BLUE)
+    im.flush(); im.write_to_png(os.path.join(HERE, "social-preview.png"))
+
+
+if __name__ == "__main__": banner(); social(); gif("docking.gif", docking(*sys.argv[1:2]), small=True); gif("looks.gif", looks())
