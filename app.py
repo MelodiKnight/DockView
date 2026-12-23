@@ -228,7 +228,7 @@ class App(Adw.Application):
         self.args, self.m, self.win = args, screens.Model(), None
         self.fake = FakeSwitch() if args.demo else None
         self.s, self.prefs, self.link, self.menus, self.sound2 = saved or settings.Settings(), None, None, None, None
-        self.discord = Discord()
+        self.discord = Discord(os.path.dirname(MEMORY))
         self.up = self.up2 = None                    # AI upscaling of games and menus
         self.stream = Stream(None, self.on_frame); self.stream.on_missing = lambda: self.tell(system.FFMPEG_HELP, 8000)
         self.lost = 0

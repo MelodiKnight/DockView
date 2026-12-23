@@ -50,7 +50,7 @@ jobs:
       - run: |
           PY=$(brew --prefix)/bin/python3; $PY --version
           $PY -m venv --system-site-packages ../venv
-          ../venv/bin/pip install numpy pillow sounddevice pyinstaller
+          ../venv/bin/pip install numpy pillow sounddevice pyinstaller certifi
       - name: Check from source
         run: ../venv/bin/python app.py --selfcheck check/source
       - name: Build

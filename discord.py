@@ -1,5 +1,5 @@
 """Shows the game you play on your Discord profile, through the Discord app on this computer. Off unless you turn it on."""
-import itertools, json, os, struct, sys, threading, time
+import itertools, json, os, struct, sys, threading, time, urllib.request
 
 APP_ID = os.environ.get("DOCKVIEW_DISCORD_ID", "1585396236863938602")       # the number of the application at discord.com/developers; it is not a secret
 EVERY = 5                                                # Discord does not want changes more often
@@ -52,16 +52,62 @@ class Line:
             return got
 
 
-def activity(game, since, below=False):
+LIST = "https://discord.com/api/v9/applications/detectable"      # every game Discord knows, with pictures
+PICTURE = "https://cdn.discordapp.com/app-icons/{}/{}.png?size=512"
+
+
+def plain(name): return "".join(c for c in name.casefold().replace("&", "and") if c.isalnum())
+
+
+class Pictures:
+    """The icon of a game. The whole list is fetched about once a week, so nobody learns which game was looked up."""
+    WEEK = 7 * 86400
+
+    def __init__(self, folder): self.path, self.known, self.tried = os.path.join(folder, "discord-games.json"), None, -1e9
+
+    def load(self):
+        try:
+            with open(self.path, encoding="utf-8") as f: self.known = json.load(f)
+            return time.time() - os.path.getmtime(self.path) < self.WEEK
+        except (OSError, ValueError): return False
+
+    def fetch(self):
+        import ssl
+        safe = ssl.create_default_context()
+        try: import certifi; safe.load_verify_locations(certifi.where())     # packaged apps on macOS bring their own
+        except ImportError: pass
+        with urllib.request.urlopen(urllib.request.Request(LIST, headers={"User-Agent": "game-activity/1.0"}), timeout=15, context=safe) as f: games = json.load(f)
+        known = {}
+        for g in games:
+            pic = g.get("cover_image_hash") or g.get("icon_hash")       # many icons are tiny
+            if pic: known.setdefault(plain(g["name"]), [g["id"], pic])
+        for g in games:                              # other names only where no game is really called that
+            if plain(g["name"]) in known:
+                for a in g.get("aliases") or (): known.setdefault(plain(a), known[plain(g["name"])])
+        with open(self.path + ".new", "w", encoding="utf-8") as f: json.dump(known, f, separators=(",", ":"))
+        os.replace(self.path + ".new", self.path); self.known = known
+
+    def of(self, game):
+        if self.known is None or time.monotonic() - self.tried > self.WEEK:
+            if not self.load() and time.monotonic() - self.tried > 3600:
+                self.tried = time.monotonic()
+                try: self.fetch()
+                except Exception as e: print("discord: no game pictures:", e, flush=True)
+        got = (self.known or {}).get(plain(game))
+        return PICTURE.format(*got) if got else None
+
+
+def activity(game, since, below=False, picture=None):
     """The game itself is the title. below: under our own name instead, for a Discord that does not take the title."""
     if not game: return None
     game = game[:128].ljust(2)
-    return {"type": 0, **({"details": game, "status_display_type": 2} if below else {"name": game}), "timestamps": {"start": int(since * 1000)}, "instance": False}
+    return {"type": 0, **({"details": game, "status_display_type": 2} if below else {"name": game}), "timestamps": {"start": int(since * 1000)}, **({"assets": {"large_image": picture, "large_text": game}} if picture else {}), "instance": False}
 
 
 class Discord(threading.Thread):
-    def __init__(self, app_id=None):
+    def __init__(self, folder, app_id=None):
         super().__init__(daemon=True)
+        self.pictures = Pictures(folder)
         self.app_id, self.want, self.since, self.change, self.said, self.shown = app_id or APP_ID, "", 0.0, threading.Event(), None, None
         self.count, self.running = itertools.count(1), False
 
@@ -72,7 +118,8 @@ class Discord(threading.Thread):
         if game and self.app_id and not self.running: self.running = True; self.start()
 
     def send(self, line, game):
-        def put(below): return line.ask(1, {"cmd": "SET_ACTIVITY", "nonce": str(next(self.count)), "args": {"pid": os.getpid(), "activity": activity(game, self.since, below)}})
+        picture = self.pictures.of(game) if game else None
+        def put(below): return line.ask(1, {"cmd": "SET_ACTIVITY", "nonce": str(next(self.count)), "args": {"pid": os.getpid(), "activity": activity(game, self.since, below, picture)}})
         if (put(False).get("data") or {}).get("name") != game[:128].ljust(2) and game: put(True)
 
     def run(self):
