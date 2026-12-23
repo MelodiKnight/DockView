@@ -52,9 +52,11 @@ class Line:
             return got
 
 
-def activity(game, since):
+def activity(game, since, below=False):
+    """The game itself is the title. below: under our own name instead, for a Discord that does not take the title."""
     if not game: return None
-    return {"type": 0, "details": game[:128].ljust(2), "status_display_type": 2, "timestamps": {"start": int(since * 1000)}, "instance": False}     # 2: "Playing <game>", not our own name
+    game = game[:128].ljust(2)
+    return {"type": 0, **({"details": game, "status_display_type": 2} if below else {"name": game}), "timestamps": {"start": int(since * 1000)}, "instance": False}
 
 
 class Discord(threading.Thread):
@@ -69,6 +71,10 @@ class Discord(threading.Thread):
         self.want, self.since = game, time.time(); self.change.set()
         if game and self.app_id and not self.running: self.running = True; self.start()
 
+    def send(self, line, game):
+        def put(below): return line.ask(1, {"cmd": "SET_ACTIVITY", "nonce": str(next(self.count)), "args": {"pid": os.getpid(), "activity": activity(game, self.since, below)}})
+        if (put(False).get("data") or {}).get("name") != game[:128].ljust(2) and game: put(True)
+
     def run(self):
         line = None
         while True:
@@ -77,7 +83,7 @@ class Discord(threading.Thread):
             if game == self.shown: continue
             try:
                 if game and not line: line = Line(self.app_id)
-                if line: line.ask(1, {"cmd": "SET_ACTIVITY", "nonce": str(next(self.count)), "args": {"pid": os.getpid(), "activity": activity(game, self.since)}})
+                if line: self.send(line, game)
                 self.shown, self.said = game, None
                 if not game and line: line.close(); line = None
             except (OSError, ValueError) as e:       # not open, or closed meanwhile: try again now and then
