@@ -31,7 +31,7 @@
 | ⚡ **Knows when you dock** | Opens the picture when you dock, and notices when you undock |
 | 🎮 **Games and menus** | Games as 30 fps video, menus as clean pictures, both with sound |
 | ✨ **Sharper in 1080p** | Enlarged on your graphics card, with AI if you like ([ArtCNN](https://github.com/Artoriuz/ArtCNN)) |
-| 💬 **Discord activity** | Shows the game you're playing on your profile, with its icon from the console, if you turn it on |
+| 💬 **Discord activity** | Shows the game you're playing on your profile, with its icon, if you turn it on |
 | 🪶 **Light** | Pictures stay on the graphics card, and scaling pauses while the window is hidden |
 
 ## Make it yours
@@ -135,13 +135,15 @@ Flatpak: `flatpak uninstall io.github.MelodiKnight.dockview`. Script: `./install
 > Use this only on a network you trust: **nothing is encrypted.**
 
 - Port 6970 tells any device on the network whether the console is docked, the running game, the game list, battery and controllers.
-- Ports 6971 (menu pictures) and 6972 (menu sound) need the key, but the key and pictures can be read by someone who can watch the traffic.
+- Ports 6971 (menu pictures), 6972 (menu sound) and 6973 (icons) need the key, but the key and pictures can be read by someone who can watch the traffic.
 - The module changes no settings. It only writes its own log, `config/dockview/log.txt`.
 - "Find my Switch" asks every address on your home network, and only when you press it.
 
-Discord activity is off until you turn it on. Then the game's name and how long you've played go to the Discord app on your computer, only while you're docked. For the icon, DockView fetches two public lists of games about once a week and looks your game up on your own computer. The list in `data/` only has links to Nintendo's own server, made from [titledb](https://github.com/blawar/titledb).
+Discord activity is off until you turn it on. Then the game's name and how long you've played go to the Discord app on your computer, only while you're docked. The icon can come straight from your console, homebrew included: make a webhook in a Discord server of your own (*Edit Channel → Integrations → Webhooks*) and paste its link into the settings. DockView posts each icon there once. The link is stored in `settings.json`; keep it private, because anyone who has it can post in that channel.
 
-`key.txt`, `settings.json` and `home.jpg` (a picture of your home screen) are private and listed in `.gitignore`.
+Without a webhook, homebrew has no icon. For games, DockView then fetches two public lists of games about once a week and looks your game up on your own computer. The list in `data/` only has links to Nintendo's own server, made from [titledb](https://github.com/blawar/titledb).
+
+`key.txt`, `settings.json`, `sent-icons.json` and `home.jpg` (a picture of your home screen) are private and listed in `.gitignore`.
 
 ## How it works
 
@@ -150,12 +152,12 @@ Discord activity is off until you turn it on. Then the game's name and how long 
 
 **State.** The module sends one JSON object per line on port 6970, on every change and at least once a second:
 
-    {"docked": true, "docks": 123, "screen": "home|controllers|game|sleep", "title": "", "battery": 76, "charging": true, "theme": "light|dark",
+    {"docked": true, "docks": 123, "screen": "home|controllers|game|sleep", "title": "", "app": "0100000000010000", "battery": 76, "charging": true, "theme": "light|dark",
      "games": ["..."], "selected": 0,
      "controllers": [{"id": 1, "type": "joycon_pair|joycon_left|joycon_right|pro",
                       "status": "connecting|connected", "player": 1, "colors": ["#19b5d8", "#ff4b55"]}]}
 
-`docks` changes with every real docking, so a lost connection does not replay the docking animation.
+`app` is the program id of the running game, and missing when nothing runs. `docks` changes with every real docking, so a lost connection does not replay the docking animation.
 
 **Undocking.** The console counts as undocked when neither pings nor the module answer for 1.4 seconds.
 

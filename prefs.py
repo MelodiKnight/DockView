@@ -1,11 +1,11 @@
 """The settings dialog."""
-import threading
+import json, threading
 import gi
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gtk
 import link
 import settings as st
-from discord import APP_ID
+from discord import APP_ID, fetch, webhook
 from system import DATA, FLATPAK, LINUX, show_folder
 
 KEYS = [("Fullscreen", "F"), ("Mute", "M"), ("Volume", "↑  ↓"), ("Screenshot", "P"), ("Smooth or sharp games", "T"), ("Settings", ","), ("Quit", "Q")]
@@ -64,6 +64,27 @@ class Prefs(Adw.PreferencesDialog):
         r.connect("apply", lambda r: self.set_address(key, r))
         return r
 
+    def hook_row(self):
+        r = Adw.PasswordEntryRow(title="Webhook link for icons (optional)", text=self.s["discord_icons"], show_apply_button=True)
+        r.connect("changed", lambda r: r.remove_css_class("error"))
+        r.connect("apply", self.set_hook)
+        return r
+
+    def set_hook(self, row):
+        link = webhook(row.get_text())
+        if link is None: row.add_css_class("error"); self.say("That is not a webhook link. It starts with https://discord.com/api/webhooks/"); return
+        if not link: self.app.change("discord_icons", ""); self.say("Webhook removed"); return
+        def look():
+            try: json.loads(fetch(link))["id"]; bad = None
+            except (OSError, ValueError, KeyError, TypeError) as e: bad = "Discord does not know this webhook" if getattr(e, "code", 0) in (401, 404) else "Could not reach Discord, try again"
+            GLib.idle_add(done, bad)
+        def done(bad):
+            if not bad: self.app.change("discord_icons", link)
+            if self.closed: return
+            if bad: row.add_css_class("error")
+            self.say(bad or "Webhook works, saved")
+        threading.Thread(target=look, daemon=True).start()
+
     def action(self, title, sub, label, act):
         r = Adw.ActionRow(title=title, subtitle=sub); r.button = Gtk.Button(label=label, valign=Gtk.Align.CENTER)
         r.button.connect("clicked", lambda *_: act()); r.add_suffix(r.button); r.set_activatable_widget(r.button)
@@ -106,12 +127,13 @@ class Prefs(Adw.PreferencesDialog):
         keys = []
         for name, k in KEYS:
             r = Adw.ActionRow(title=name); l = Gtk.Label(label=k); l.add_css_class("dim-label"); r.add_suffix(l); keys.append(r)
-        reset = self.action("Reset all settings", "Keeps your Switch's addresses", "Reset", self.do_reset); reset.button.add_css_class("destructive-action")
+        reset = self.action("Reset all settings", "Keeps your Switch's addresses and the webhook", "Reset", self.do_reset); reset.button.add_css_class("destructive-action")
         return self.page("Window", "preferences-system-symbolic",
             self.group("Window", self.toggle("start_full", "Open in fullscreen"), self.toggle("dock_full", "Fullscreen when docked", "And back to a window when you undock"),
                        self.toggle("hide_undocked", "Hide while undocked", "Comes back when you dock")),
             self.group("Docking", self.toggle("animation", "Docking animation"), self.toggle("click", "Docking sound")),
-            *([self.group("Discord", self.toggle("discord", "Show my game on Discord", "Your friends see what you play while docked. The game's icon is uploaded to litterbox.catbox.moe for 3 days, because Discord needs a link"))] if APP_ID else []),
+            *([self.group("Discord", self.toggle("discord", "Show my game on Discord", "Your friends see what you play while docked. Needs the Discord app"), self.hook_row(),
+                about="With a webhook, DockView posts each icon from your Switch once into that channel and shows it on your profile, for homebrew too. Make one in Discord: Edit Channel → Integrations → Webhooks. Keep the link private.")] if APP_ID else []),
             self.group("Keyboard", *keys), self.group("", reset))
 
     # ---------- behaviour ----------
@@ -177,6 +199,6 @@ class Prefs(Adw.PreferencesDialog):
         self.work(self.find, lambda: link.find(self.s.hosts()), done)
 
     def do_reset(self):
-        d = Adw.AlertDialog(heading="Reset all settings?", body="Colours, picture, sound and window settings go back to normal. Your Switch's addresses stay.")
+        d = Adw.AlertDialog(heading="Reset all settings?", body="Colours, picture, sound and window settings go back to normal. Your Switch's addresses and the webhook stay.")
         d.add_response("no", "Cancel"); d.add_response("yes", "Reset"); d.set_response_appearance("yes", Adw.ResponseAppearance.DESTRUCTIVE); d.set_close_response("no")
         d.connect("response", lambda _d, r: r == "yes" and (self.app.reset(), self.close())); d.present(self)

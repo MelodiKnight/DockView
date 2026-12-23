@@ -1,5 +1,6 @@
 """The user's choices, kept in settings.json. Wrong or missing values fall back to the defaults."""
 import ipaddress, json, os
+from discord import webhook
 from system import DATA
 
 PATH = os.path.join(DATA, "settings.json")
@@ -11,7 +12,7 @@ HIDES = {"2": "2 seconds", "4": "4 seconds", "8": "8 seconds"}
 ACCENTS = ["#0ab9e6", "#ff3c28", "#4bd37b", "#a35be0", "#ff8a1f", "#ff5fa2", "#f2c230"]
 DEFAULTS = dict(lan="", wifi="", volume=1.0, sharp=False, ai=True, ambient=True, menu_sound=True, menu_boost="1",
                 accent=ACCENTS[0], backdrop="home", joycons="auto", dock="black", bar_hide="2",
-                start_full=False, dock_full=False, hide_undocked=False, animation=True, click=True, discord=False)
+                start_full=False, dock_full=False, hide_undocked=False, animation=True, click=True, discord=False, discord_icons="")
 CHOICES = dict(backdrop=BACKDROPS, joycons=JOYCONS, dock=DOCKS, menu_boost=BOOSTS, bar_hide=HIDES)
 
 
@@ -27,6 +28,7 @@ def address(text):
 def valid(key, v):
     want = DEFAULTS[key]
     if key in ("lan", "wifi"): return isinstance(v, str) and address(v) is not None
+    if key == "discord_icons": return isinstance(v, str) and webhook(v) is not None
     if key == "volume": return isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1
     if key == "accent": return isinstance(v, str) and len(v) == 7 and v[0] == "#" and all(c in "0123456789abcdef" for c in v[1:].lower())
     if key in CHOICES: return isinstance(v, str) and v in CHOICES[key]

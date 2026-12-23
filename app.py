@@ -18,7 +18,7 @@ from fake_switch import FakeSwitch
 from link import PORT, Link, Pulse, icon
 from menus import Menus, Sound, load_key
 from stream import Stream
-from discord import Discord
+from discord import Discord, webhook
 from upscale import Upscaler
 
 
@@ -228,7 +228,7 @@ class App(Adw.Application):
         self.args, self.m, self.win = args, screens.Model(), None
         self.fake = FakeSwitch() if args.demo else None
         self.s, self.prefs, self.link, self.menus, self.sound2 = saved or settings.Settings(), None, None, None, None
-        self.discord = Discord(os.path.dirname(MEMORY), None if args.demo else lambda app: icon(self.link.host, load_key(), app))
+        self.discord = Discord(os.path.dirname(MEMORY), None if args.demo else lambda app: icon(self.link.host, load_key(), app)); self.discord.icons.hook = webhook(self.s["discord_icons"]) or ""
         self.up = self.up2 = None                    # AI upscaling of games and menus
         self.stream = Stream(None, self.on_frame); self.stream.on_missing = lambda: self.tell(system.FFMPEG_HELP, 8000)
         self.lost = 0
@@ -308,6 +308,7 @@ class App(Adw.Application):
         elif key == "hide_undocked" and not v: self.win.present()
         elif key == "ai": self.use_ai(v)
         elif key == "discord": self.tell_discord()
+        elif key == "discord_icons": self.discord.use(webhook(v) or "")
         self.area.queue_draw(); self.area.animate()
 
     def sleep(self):
@@ -326,7 +327,7 @@ class App(Adw.Application):
 
     def reset(self):
         for k, v in settings.DEFAULTS.items():
-            if k not in ("lan", "wifi", "volume"): self.change(k, v)
+            if k not in ("lan", "wifi", "volume", "discord_icons"): self.change(k, v)
 
     def open_settings(self):
         if self.prefs: return
