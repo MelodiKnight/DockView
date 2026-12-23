@@ -1,32 +1,65 @@
-# DockView
+<p align="center"><img src="docs/banner.png" alt="DockView: dock your console, see it on your PC"></p>
 
-Shows your own docked Switch 1 in a window on your Linux PC, over your home network. No capture card.
+<p align="center">
+  <img src="https://img.shields.io/badge/Linux-GTK%204-35e0c2?style=flat-square&labelColor=15163a" alt="Linux, GTK 4">
+  <img src="https://img.shields.io/badge/Python-3-7b5cff?style=flat-square&labelColor=15163a" alt="Python 3">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-ff8ab0?style=flat-square&labelColor=15163a" alt="MIT licence"></a>
+</p>
 
-![DockView waiting for the console](docs/idle.png)
+<p align="center">
+  <b>Put your Switch 1 in its dock, and it appears in a window on your PC.</b><br>
+  Games, menus and sound, over your home network.
+</p>
 
-**Unofficial. Not affiliated with, authorised or endorsed by Nintendo.** Nintendo Switch and Joy-Con are trademarks of Nintendo.
-DockView needs a console that can already run homebrew. It contains no games, keys, firmware or Nintendo code, does not
-decrypt or copy anything, and does not help with modifying a console. Please don't ask for that here.
+<p align="center">
+  <a href="#install">Install</a> &nbsp;·&nbsp; <a href="#make-it-yours">Make it yours</a> &nbsp;·&nbsp; <a href="#keys">Keys</a> &nbsp;·&nbsp; <a href="#privacy">Privacy</a> &nbsp;·&nbsp; <a href="#how-it-works">How it works</a>
+</p>
 
-## What it does
+<p align="center"><img src="docs/docking.gif" width="800" alt="The console slides into the dock, and its picture rises out and fills the window"></p>
+<p align="center"><sub>The app's own docking animation. The little game is made up for this page.</sub></p>
 
-- Opens your console's picture when you dock it, and notices when you undock it
-- Games as 30 fps video with sound, menus as clean pictures with sound
-- Enlarges 720p to 1080p on the graphics card, optionally with AI ([ArtCNN](https://github.com/Artoriuz/ArtCNN))
-- Settings for addresses, picture, sound, colours and window behaviour
+> [!IMPORTANT]
+> **Unofficial. Not affiliated with, authorised or endorsed by Nintendo.** Nintendo Switch and Joy-Con are trademarks of Nintendo.
+> You need a console that can already run homebrew. DockView contains no games, keys, firmware or Nintendo code, doesn't decrypt
+> or copy anything, and doesn't help with modifying a console. Please don't ask for that here.
 
-## What you need
+## Why DockView
 
-**PC:** Linux with Python 3, GTK 4, libadwaita, PyGObject, pycairo, numpy, Pillow and ffmpeg. `pacat` (PulseAudio or PipeWire) for sound.
-For enlarging on the graphics card also a C compiler, pkg-config, libplacebo, Vulkan headers and libjpeg-turbo.
+| What you get | How |
+|---|---|
+| 🔌 **No capture card** | Your home network carries picture and sound |
+| ⚡ **Knows when you dock** | Opens the picture when you dock, and notices when you undock |
+| 🎮 **Games and menus** | Games as 30 fps video, menus as clean pictures, both with sound |
+| ✨ **Sharper in 1080p** | Enlarged on your graphics card, with AI if you like ([ArtCNN](https://github.com/Artoriuz/ArtCNN)) |
+| 🪶 **Light** | Pictures stay on the graphics card, and scaling pauses while the window is hidden |
 
-On Arch:
+## Make it yours
 
-    sudo pacman -S --needed python gtk4 libadwaita python-gobject python-cairo python-numpy python-pillow ffmpeg libpulse gcc pkgconf libplacebo vulkan-headers vulkan-icd-loader libjpeg-turbo
+<p align="center"><img src="docs/looks.gif" width="800" alt="The dock scene in different colours and backgrounds"></p>
 
-**Console:** Atmosphère, [SysDVR](https://github.com/exelix11/SysDVR) set to RTSP mode for game video, and the module from this project for everything else.
+Pick the background, the dock and the accent colour. The controllers can take the colours of your real ones.
+
+<p align="center"><img src="docs/settings.png" alt="The settings for picture, look and window"></p>
 
 ## Install
+
+### What you need
+
+**PC:** Linux with Python 3, GTK 4, libadwaita, PyGObject, pycairo, numpy, Pillow and ffmpeg, plus `pacat` (PulseAudio or PipeWire) for sound.
+Enlarging on the graphics card also needs a C compiler, pkg-config, libplacebo, Vulkan headers and libjpeg-turbo.
+
+**Console:** Atmosphère, [SysDVR](https://github.com/exelix11/SysDVR) in RTSP mode for game video, and the module from this project for everything else.
+
+<details>
+<summary><b>Everything in one command on Arch</b></summary>
+
+```sh
+sudo pacman -S --needed python gtk4 libadwaita python-gobject python-cairo python-numpy python-pillow ffmpeg libpulse gcc pkgconf libplacebo vulkan-headers vulkan-icd-loader libjpeg-turbo
+```
+
+</details>
+
+### Set it up
 
 1. On the PC, run `./install.sh`, then start DockView once. It makes your secret key, `~/.local/share/dockview/key.txt`.
 2. Build the module with Docker:
@@ -37,24 +70,30 @@ On Arch:
 3. Copy what is inside `switch-module/sd/` to the root of the SD card, copy `key.txt` to `config/dockview/key.txt` on the SD card, and reboot the console.
 4. In DockView, open Settings and enter the console's address, or press Search.
 
-`./install.sh --remove` takes the app out again. To remove the module, delete `atmosphere/contents/420000000000D0CC` from the SD card.
+> [!TIP]
+> No console at hand? `python3 app.py --demo` pretends to have one: **D** docks, **G** starts a game, **H** goes home.
 
-To try the app without a console: `python3 app.py --demo` (D docks, G starts a game, H goes home).
+<details>
+<summary><b>Remove it again</b></summary>
+
+`./install.sh --remove` takes the app out and keeps your key and settings. To remove the module, delete
+`atmosphere/contents/420000000000D0CC` from the SD card.
+
+</details>
 
 ## Keys
 
-| Key | Does |
-|---|---|
-| F, Esc | fullscreen, leave it |
-| M, Up / Down | mute, volume |
-| P | screenshot, to Pictures/DockView |
-| T | smooth video or sharp pictures for games |
-| , | settings |
-| Q | quit |
+| Key | Does | | Key | Does |
+|:---:|---|---|:---:|---|
+| <kbd>F</kbd> | Fullscreen | | <kbd>P</kbd> | Screenshot, to Pictures/DockView |
+| <kbd>Esc</kbd> | Leave fullscreen | | <kbd>T</kbd> | Smooth video or sharp pictures |
+| <kbd>M</kbd> | Mute | | <kbd>,</kbd> | Settings |
+| <kbd>↑</kbd> <kbd>↓</kbd> | Volume | | <kbd>Q</kbd> | Quit |
 
 ## Privacy
 
-Use this only on a network you trust: **nothing is encrypted.**
+> [!WARNING]
+> Use this only on a network you trust: **nothing is encrypted.**
 
 - Port 6970 tells any device on the network whether the console is docked, the running game, the game list, battery and controllers.
 - Ports 6971 (menu pictures) and 6972 (menu sound) need the key, but the key and pictures can be read by someone who can watch the traffic.
@@ -64,6 +103,9 @@ Use this only on a network you trust: **nothing is encrypted.**
 `key.txt`, `settings.json` and `home.jpg` (a picture of your home screen) are private and listed in `.gitignore`.
 
 ## How it works
+
+<details>
+<summary><b>Messages, undocking and pictures</b></summary>
 
 **State.** The module sends one JSON object per line on port 6970, on every change and at least once a second:
 
@@ -82,14 +124,23 @@ texture object, because GTK may keep a copy of what a texture showed first.
 
 **Module test on a PC:** `cd switch-module && gcc -D_GNU_SOURCE test/host.c source/core.c source/net.c -lpthread -o /tmp/host && /tmp/host`
 
-## MacShell menu (optional)
+**The pictures on this page:** `python3 docs/make_pictures.py` draws the banner and GIFs with the app's own code.
+
+</details>
+
+<details>
+<summary><b>Menu for MacShell (optional)</b></summary>
 
 If you use [MacShell](https://github.com/MelodiKnight/MacShell-Plus), this adds DockView's settings and buttons to its menu bar:
 
-    python3 ~/.local/share/dockview/macshell/install.py
+```sh
+python3 ~/.local/share/dockview/macshell/install.py
+```
 
 Run it again after a MacShell update. `--remove` takes it out.
 
+</details>
+
 ## Licence
 
-MIT, see `LICENSE`. `upscaler/ArtCNN_C4F16_DS.glsl` is MIT, © 2024 Joao Chrisostomo and Kacper Michajłow, with its licence in the file.
+MIT, see [`LICENSE`](LICENSE). `upscaler/ArtCNN_C4F16_DS.glsl` is MIT, © 2024 Joao Chrisostomo and Kacper Michajłow, with its licence in the file.
