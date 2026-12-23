@@ -5,6 +5,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gtk
 import link
 import settings as st
+from discord import APP_ID
 from system import DATA, LINUX, show_folder
 
 KEYS = [("Fullscreen", "F"), ("Mute", "M"), ("Volume", "↑  ↓"), ("Screenshot", "P"), ("Smooth or sharp games", "T"), ("Settings", ","), ("Quit", "Q")]
@@ -110,6 +111,7 @@ class Prefs(Adw.PreferencesDialog):
             self.group("Window", self.toggle("start_full", "Open in fullscreen"), self.toggle("dock_full", "Fullscreen when docked", "And back to a window when you undock"),
                        self.toggle("hide_undocked", "Hide while undocked", "Comes back when you dock")),
             self.group("Docking", self.toggle("animation", "Docking animation"), self.toggle("click", "Docking sound")),
+            *([self.group("Discord", self.toggle("discord", "Show my game on Discord", "Your friends see what you play while docked. Needs the Discord app"))] if APP_ID else []),
             self.group("Keyboard", *keys), self.group("", reset))
 
     # ---------- behaviour ----------

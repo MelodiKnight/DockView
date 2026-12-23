@@ -11,7 +11,7 @@ HIDES = {"2": "2 seconds", "4": "4 seconds", "8": "8 seconds"}
 ACCENTS = ["#0ab9e6", "#ff3c28", "#4bd37b", "#a35be0", "#ff8a1f", "#ff5fa2", "#f2c230"]
 DEFAULTS = dict(lan="", wifi="", volume=1.0, sharp=False, ai=True, ambient=True, menu_sound=True, menu_boost="1",
                 accent=ACCENTS[0], backdrop="home", joycons="auto", dock="black", bar_hide="2",
-                start_full=False, dock_full=False, hide_undocked=False, animation=True, click=True)
+                start_full=False, dock_full=False, hide_undocked=False, animation=True, click=True, discord=False)
 CHOICES = dict(backdrop=BACKDROPS, joycons=JOYCONS, dock=DOCKS, menu_boost=BOOSTS, bar_hide=HIDES)
 
 

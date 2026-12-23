@@ -6,7 +6,6 @@ on:
     paths-ignore: ["**.md", "docs/**"]
 permissions:
   contents: read
-concurrency: {group: "apps-${{ github.ref }}", cancel-in-progress: true}
 jobs:
   windows:
     runs-on: windows-latest
@@ -43,7 +42,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: {name: DockView-windows, path: dist/DockView-windows.zip, compression-level: 0}
   mac:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4

@@ -5,6 +5,7 @@ app's "menu" action. Entries: l label, k shortcut or value, c ticked, do command
 (keeps the menu open), dot colour, ask (confirm first), sep line."""
 import json, os
 import settings as st
+from discord import APP_ID
 from system import LINUX
 
 FOLDER = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "dockview")
@@ -41,7 +42,7 @@ def describe(app):
             "accent": {"title": "Accent Colour", "up": "look", "items": accent},
             **{k: {"title": t, "up": "look", "items": pick(k, st.CHOICES[k])} for k, t in (("backdrop", "Background"), ("joycons", "Joy-Con Colours"), ("dock", "Dock"), ("bar_hide", "Hide Controls After"))},
             "window": {"title": "Window & Docking", "items": [flip("start_full", "Open in Full Screen"), flip("dock_full", "Full Screen When Docked"), flip("hide_undocked", "Hide While Undocked"), SEP,
-                flip("animation", "Docking Animation"), flip("click", "Docking Sound")]},
+                flip("animation", "Docking Animation"), flip("click", "Docking Sound"), *([SEP, flip("discord", "Show Game on Discord")] if APP_ID else [])]},
             "switch": {"title": "Switch", "items": [{"l": "Docked Address…", "k": s["lan"] or "None", "do": "addresses"}, {"l": "Handheld Address…", "k": s["wifi"] or "None", "do": "addresses"}, SEP,
                 {"l": "Test Both Addresses…", "do": "test"}, {"l": "Find My Switch…", "do": "find"}]}}}
 
