@@ -1,5 +1,5 @@
 """Shows the game you play on your Discord profile, through the Discord app on this computer. Off unless you turn it on."""
-import itertools, json, os, struct, sys, threading, time, urllib.request
+import base64, itertools, json, os, struct, sys, threading, time, urllib.request
 
 APP_ID = os.environ.get("DOCKVIEW_DISCORD_ID", "1585396236863938602")       # the number of the application at discord.com/developers; it is not a secret
 EVERY = 5                                                # Discord does not want changes more often
@@ -52,7 +52,10 @@ class Line:
             return got
 
 
-LIST = "https://discord.com/api/v9/applications/detectable"      # every game Discord knows, with pictures
+SWITCH = "https://raw.githubusercontent.com/MelodiKnight/dockview/main/data/switch-icons.json"       # the icons games have on the console, see data/make_icons.py
+ESHOP = "https://img-eshop.cdn.nintendo.net/i/{}.jpg"
+LIST = "https://discord.com/api/v9/applications/detectable"      # every game Discord knows, for the few that are not in there
+OWN = "https://raw.githubusercontent.com/MelodiKnight/dockview/main/icons/dockview.png"       # for homebrew, which has no public icon
 PICTURE = "https://cdn.discordapp.com/app-icons/{}/{}.png?size=512"
 
 
@@ -60,10 +63,10 @@ def plain(name): return "".join(c for c in name.casefold().replace("&", "and") i
 
 
 class Pictures:
-    """The icon of a game. The whole list is fetched about once a week, so nobody learns which game was looked up."""
+    """The icon of a game. The whole lists are fetched about once a week, so nobody learns which game was looked up."""
     WEEK = 7 * 86400
 
-    def __init__(self, folder): self.path, self.known, self.tried = os.path.join(folder, "discord-games.json"), None, -1e9
+    def __init__(self, folder): self.path, self.known, self.tried = os.path.join(folder, "game-icons.json"), None, -1e9
 
     def load(self):
         try:
@@ -71,20 +74,26 @@ class Pictures:
             return time.time() - os.path.getmtime(self.path) < self.WEEK
         except (OSError, ValueError): return False
 
-    def fetch(self):
+    def get(self, url):
         import ssl
         safe = ssl.create_default_context()
         try: import certifi; safe.load_verify_locations(certifi.where())     # packaged apps on macOS bring their own
         except ImportError: pass
-        with urllib.request.urlopen(urllib.request.Request(LIST, headers={"User-Agent": "game-activity/1.0"}), timeout=15, context=safe) as f: games = json.load(f)
-        known = {}
-        for g in games:
-            pic = g.get("cover_image_hash") or g.get("icon_hash")       # many icons are tiny
-            if pic: known.setdefault(plain(g["name"]), [g["id"], pic])
-        for g in games:                              # other names only where no game is really called that
-            if plain(g["name"]) in known:
-                for a in g.get("aliases") or (): known.setdefault(plain(a), known[plain(g["name"])])
-        with open(self.path + ".new", "w", encoding="utf-8") as f: json.dump(known, f, separators=(",", ":"))
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "game-activity/1.0"}), timeout=15, context=safe) as f: return json.load(f)
+
+    def fetch(self):
+        known, failed = {}, None
+        try:
+            got = self.get(SWITCH); links = [ESHOP.format(base64.b64decode(i + "=").hex()) for i in got["icons"]]
+            known = {name: links[n] for name, n in got["names"].items()}
+        except Exception as e: failed = e
+        try:
+            for g in self.get(LIST):
+                pic = g.get("cover_image_hash") or g.get("icon_hash")       # many icons are tiny
+                if pic: known.setdefault(plain(g["name"]), PICTURE.format(g["id"], pic))
+        except Exception as e: failed = failed or e
+        if not known: raise failed
+        with open(self.path + ".new", "w", encoding="utf-8") as f: json.dump(known, f, separators=(",", ":"), ensure_ascii=False)
         os.replace(self.path + ".new", self.path); self.known = known
 
     def of(self, game):
@@ -93,8 +102,7 @@ class Pictures:
                 self.tried = time.monotonic()
                 try: self.fetch()
                 except Exception as e: print("discord: no game pictures:", e, flush=True)
-        got = (self.known or {}).get(plain(game))
-        return PICTURE.format(*got) if got else None
+        return (self.known or {}).get(plain(game), OWN)
 
 
 def activity(game, since, below=False, picture=None):

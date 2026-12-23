@@ -31,7 +31,7 @@
 | ⚡ **Knows when you dock** | Opens the picture when you dock, and notices when you undock |
 | 🎮 **Games and menus** | Games as 30 fps video, menus as clean pictures, both with sound |
 | ✨ **Sharper in 1080p** | Enlarged on your graphics card, with AI if you like ([ArtCNN](https://github.com/Artoriuz/ArtCNN)) |
-| 💬 **Discord activity** | Shows the game you're playing on your profile, with its cover, if you turn it on |
+| 💬 **Discord activity** | Shows the game you're playing on your profile, with its icon from the console, if you turn it on |
 | 🪶 **Light** | Pictures stay on the graphics card, and scaling pauses while the window is hidden |
 
 ## Make it yours
@@ -51,11 +51,21 @@ and the module from this project for everything else.
 
 #### 🐧 Linux
 
+**Easiest: Flatpak.** Get `DockView-linux.flatpak` from the [newest release](../../releases/latest) and open it, or run:
+
+```sh
+flatpak install --user ./DockView-linux.flatpak
+```
+
+Everything DockView needs comes with it, ffmpeg included. The MacShell menu only works with the script below.
+
+<details>
+<summary><b>Or install it with the script</b></summary>
+
 You need Python 3, GTK 4, libadwaita, PyGObject, pycairo, numpy, Pillow and ffmpeg, plus `pacat` (PulseAudio or PipeWire) for sound.
 Enlarging on the graphics card also needs a C compiler, pkg-config, libplacebo, Vulkan headers and libjpeg-turbo. Then run `./install.sh`.
 
-<details>
-<summary><b>Everything in one command on Arch</b></summary>
+On Arch, this gets everything:
 
 ```sh
 sudo pacman -S --needed python gtk4 libadwaita python-gobject python-cairo python-numpy python-pillow ffmpeg libpulse gcc pkgconf libplacebo vulkan-headers vulkan-icd-loader libjpeg-turbo
@@ -82,7 +92,7 @@ The warning at the first start appears because the apps aren't signed. There's n
 
 ### 2. Connect the console
 
-1. Start DockView once. It makes your secret key, `key.txt`: in `~/.local/share/dockview` on Linux, or press *Show* in the settings on Windows and Mac.
+1. Start DockView once. It makes your secret key, `key.txt`: press *Show* in the settings to find it. If you used the script, it's in `~/.local/share/dockview`.
 2. Get `DockView-switch-module.zip` from the [newest release](../../releases/latest).
 3. Unpack it to the root of the SD card, copy `key.txt` to `config/dockview/key.txt` on the SD card, and reboot the console.
 4. In DockView, open Settings and enter the console's address, or press Search.
@@ -105,7 +115,7 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" -w /work devkitpro/devkit
 <details>
 <summary><b>Remove it again</b></summary>
 
-`./install.sh --remove` takes the app out and keeps your key and settings. To remove the module, delete
+Flatpak: `flatpak uninstall io.github.MelodiKnight.dockview`. Script: `./install.sh --remove`, which keeps your key and settings. To remove the module, delete
 `atmosphere/contents/420000000000D0CC` from the SD card.
 
 </details>
@@ -129,7 +139,7 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" -w /work devkitpro/devkit
 - The module changes no settings. It only writes its own log, `config/dockview/log.txt`.
 - "Find my Switch" asks every address on your home network, and only when you press it.
 
-Discord activity is off until you turn it on. Then the game's name and how long you've played go to the Discord app on your computer, only while you're docked. For the cover picture, DockView fetches Discord's public list of games about once a week and looks your game up on your own computer.
+Discord activity is off until you turn it on. Then the game's name and how long you've played go to the Discord app on your computer, only while you're docked. For the icon, DockView fetches two public lists of games about once a week and looks your game up on your own computer. The list in `data/` only has links to Nintendo's own server, made from [titledb](https://github.com/blawar/titledb).
 
 `key.txt`, `settings.json` and `home.jpg` (a picture of your home screen) are private and listed in `.gitignore`.
 
