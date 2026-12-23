@@ -27,8 +27,11 @@ def run(folder, args):
         return go
 
     def shot(name):
-        w = a.win; W, H = w.get_width(), w.get_height(); sn = Gtk.Snapshot(); Gtk.WidgetPaintable.new(w).snapshot(sn, W, H)
-        return f"{W}x{H}" if w.get_renderer().render_texture(sn.to_node(), Graphene.Rect().init(0, 0, W, H)).save_to_png(os.path.join(folder, name + ".png")) else "FAILED"
+        w, end, node = a.win, time.monotonic() + 1, None
+        while not node and time.monotonic() < end:           # between two frames there is nothing to take a picture of
+            W, H = w.get_width(), w.get_height(); sn = Gtk.Snapshot(); Gtk.WidgetPaintable.new(w).snapshot(sn, W, H); node = sn.to_node()
+            if not node: GLib.MainContext.default().iteration(False); time.sleep(.005)
+        return f"{W}x{H}" if w.get_renderer().render_texture(node, Graphene.Rect().init(0, 0, W, H)).save_to_png(os.path.join(folder, name + ".png")) else "FAILED"
 
     def facts():
         r = type(a.win.get_renderer()).__name__
