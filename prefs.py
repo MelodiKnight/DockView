@@ -5,6 +5,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gtk
 import link
 import settings as st
+from system import DATA, LINUX, show_folder
 
 KEYS = [("Fullscreen", "F"), ("Mute", "M"), ("Volume", "↑  ↓"), ("Screenshot", "P"), ("Smooth or sharp games", "T"), ("Settings", ","), ("Quit", "Q")]
 
@@ -54,7 +55,7 @@ class Prefs(Adw.PreferencesDialog):
         self.find = self.action("Find my Switch", "Looks through your home network, if its address changed", "Search", self.do_find)
         return self.page("Switch", "network-wired-symbolic", self.group("", self.status),
             self.group("Addresses", *self.rows.values(), about="Shown on your Switch under System Settings → Internet → Connection Status. One is enough if you only use one."),
-            self.group("", self.test, self.find))
+            self.group("", self.test, self.find, *([] if LINUX else [self.action("Key for your Switch", "key.txt goes on the SD card, into config/dockview", "Show", lambda: show_folder(DATA))])))
 
     def entry(self, key, title):
         r = Adw.EntryRow(title=title, text=self.s[key], show_apply_button=True, input_purpose=Gtk.InputPurpose.FREE_FORM)
@@ -73,7 +74,7 @@ class Prefs(Adw.PreferencesDialog):
         games.connect("notify::selected", lambda r, _: self.app.change("sharp", r.get_selected() == 1))
         self.sync["sharp"] = lambda v: games.set_selected(int(v))
         return self.page("Picture", "video-display-symbolic",
-            self.group("Picture", games, self.toggle("ai", "AI upscaling", "Cleaner edges in 1080p. Uses your graphics card"),
+            self.group("Picture", games, *([self.toggle("ai", "AI upscaling", "Cleaner edges in 1080p. Uses your graphics card")] if LINUX else []),
                        self.toggle("ambient", "Fill empty edges", "Soft glow of the picture instead of black bars")),
             self.group("Sound", self.toggle("menu_sound", "Home screen sound"), self.choice("menu_boost", "Home screen volume", "The menus are much quieter than games")))
 

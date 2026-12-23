@@ -1,8 +1,8 @@
 """The user's choices, kept in settings.json. Wrong or missing values fall back to the defaults."""
 import ipaddress, json, os
+from system import DATA
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-PATH = os.path.join(HERE, "settings.json")
+PATH = os.path.join(DATA, "settings.json")
 BACKDROPS = {"home": "My home screen", "midnight": "Midnight", "ocean": "Ocean", "forest": "Forest", "plum": "Plum", "ember": "Ember", "black": "Black"}
 JOYCONS = {"auto": "Same as my Switch", "neon": "Neon blue and red", "grey": "Grey", "lime": "Green and pink", "moss": "Green and gold", "accent": "Accent colour"}
 DOCKS = {"black": "Black", "white": "White"}

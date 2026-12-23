@@ -6,6 +6,7 @@ gi.require_version("Pango", "1.0"); gi.require_version("PangoCairo", "1.0")
 from gi.repository import Pango, PangoCairo
 
 W, H = 1280, 720
+FONT = "Noto Sans, Segoe UI, Helvetica Neue"         # the last two for Windows and macOS
 SLIDE, ZOOM = 0.75, 0.55          # docking animation lengths, seconds
 CLICK_AT = 0.62                   # when the console hits the dock
 CONSOLE = (317, 645, 275)          # x, width, height of the console in the dock scene
@@ -54,7 +55,7 @@ def dot(c, x, y, r, fill, a=1.0):
 def text(c, s, x, y, size, col="#ffffff", a=1.0, align="l", bold=False, maxw=None):
     """Pango, so titles in any language work. y is the baseline."""
     lay = PangoCairo.create_layout(c)
-    f = Pango.FontDescription("Noto Sans")
+    f = Pango.FontDescription(FONT)
     f.set_absolute_size(size * Pango.SCALE); f.set_weight(Pango.Weight.SEMIBOLD if bold else Pango.Weight.NORMAL)
     lay.set_font_description(f); lay.set_text(str(s), -1)
     if maxw:

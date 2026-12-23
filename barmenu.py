@@ -5,6 +5,7 @@ app's "menu" action. Entries: l label, k shortcut or value, c ticked, do command
 (keeps the menu open), dot colour, ask (confirm first), sep line."""
 import json, os
 import settings as st
+from system import LINUX
 
 FOLDER = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "dockview")
 ACCENT_NAMES = dict(zip(st.ACCENTS, ("Blue", "Red", "Green", "Purple", "Orange", "Pink", "Yellow")))
@@ -51,6 +52,7 @@ class BarMenu:
 
     def publish(self):
         """Tell MacShell what the menu looks like now. Cheap when nothing changed."""
+        if not LINUX: return
         text = json.dumps(describe(self.app), ensure_ascii=False)
         if text == self.last: return
         try:

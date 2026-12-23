@@ -9,3 +9,6 @@ __pycache__/
 upscaler/upscale
 switch-module/build/
 switch-module/sd/
+packaging/build/
+dist/
+check/

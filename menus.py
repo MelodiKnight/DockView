@@ -3,12 +3,13 @@ import os, secrets, socket, struct, threading, time
 from gi.repository import GLib
 from picture import Picture
 from stream import CHUNK, Speaker, louder
+from system import DATA, answer_quickly, answer_quickly_once
 
 SOUND_PORT = 6972
 PORT, KEY_LEN, BIGGEST = 6971, 32, 1 << 20
 
 
-def load_key(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), "key.txt")):
+def load_key(path=os.path.join(DATA, "key.txt")):
     """The secret shared with the Switch. Made on first use; the same file goes on the SD card."""
     if not os.path.exists(path):
         with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f: f.write(secrets.token_hex(KEY_LEN // 2))
@@ -18,7 +19,7 @@ def load_key(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), "key.
 def exactly(s, n):
     out = bytearray()
     while len(out) < n:
-        s.setsockopt(socket.IPPROTO_TCP, socket.TCP_QUICKACK, 1)     # the Switch sends in small steps and waits for each answer
+        answer_quickly(s)
         part = s.recv(n - len(out))
         if not part: raise OSError("closed")
         out += part
@@ -42,6 +43,7 @@ class Menus(threading.Thread):
             try:
                 with socket.create_connection((self.host(), self.port), timeout=2) as s:
                     s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                    answer_quickly_once(s)
                     s.settimeout(4)
                     s.sendall(self.key)
                     self._pictures(s)

@@ -1,5 +1,6 @@
 """Connection to the Switch module: TCP, one JSON object per line. The Switch is the server."""
-import concurrent.futures, ipaddress, json, socket, struct, threading, time
+import concurrent.futures, ipaddress, json, socket, threading, time
+from system import Ping
 
 PORT = 6970
 CONNECT = 2.0
@@ -69,21 +70,14 @@ class Pulse(threading.Thread):
         return time.monotonic() - self.last if self.last and self.host == self.link.host else 0.0
 
     def run(self):
-        try: s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_ICMP)
+        try: ping = Ping()
         except OSError: return                                 # not allowed here: the slower check still works
-        n = 0
         while not self.link.stopped.is_set():
             if self.link.host != self.host: self.host, self.last = self.link.host, 0.0
-            n = (n + 1) & 0xffff
-            head = struct.pack("!BBHHH", 8, 0, 0, 0, n)        # Linux fills in the checksum and the id
             end = time.monotonic() + self.EVERY
             if not self.host: time.sleep(self.EVERY); continue
             try:
-                s.sendto(head, (self.host, 0))
-                while (left := end - time.monotonic()) > 0:
-                    s.settimeout(left)
-                    data, who = s.recvfrom(256)
-                    if who[0] == self.host and data[:1] == b"\0": self.last = time.monotonic()
+                for t in ping.ask(self.host, end): self.last = t
             except OSError: pass
             time.sleep(max(0, end - time.monotonic()))
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """DockView: shows your Switch in a window when you dock it."""
-import argparse, math, os, shutil, signal, struct, subprocess, tempfile, time, wave
+import argparse, math, os, shutil, struct, sys, tempfile, time, wave
 import ctypes
-os.environ.setdefault("GSK_RENDERER", "gl")       # measured: half the processor use of the default for video, and no dropped frames
+if sys.platform == "linux": os.environ.setdefault("GSK_RENDERER", "gl")       # measured: half the processor use of the default for video, and no dropped frames
 try: _c = ctypes.CDLL(None); _c.mallopt(-3, 32 << 20); _c.mallopt(-1, 256 << 20)       # reuse the 8 MB per picture instead of asking the system each time
-except (OSError, AttributeError): pass
+except (OSError, AttributeError, TypeError): pass
 import gi
 gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1"); gi.require_version("Gdk", "4.0"); gi.require_version("Graphene", "1.0"); gi.require_version("Gsk", "4.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gsk, Gtk
@@ -12,6 +12,7 @@ import cairo
 from barmenu import BarMenu
 import screens
 import settings
+import system
 from picture import Picture
 from fake_switch import FakeSwitch
 from link import PORT, Link, Pulse
@@ -34,8 +35,7 @@ def click_file():
 
 FADE = .2
 GONE = 1.4                  # seconds; the module speaks at least once a second
-HERE = os.path.dirname(os.path.abspath(__file__))
-MEMORY = os.path.join(HERE, "home.jpg")
+MEMORY = os.path.join(system.DATA, "home.jpg")
 CSS = """
 window.dock { background: #0d0e11; }
 .bar { background: rgba(22,24,30,.90); color: #f2f4f8; border-radius: 26px; padding: 8px 10px 8px 20px; margin: 22px;
@@ -188,6 +188,7 @@ class Bar(Gtk.Revealer):
         self.scale.connect("value-changed", lambda s: app.set_volume(s.get_value())); box.append(self.scale); box.append(Gtk.Separator())
         self.full = self.button(box, "view-fullscreen-symbolic", "Fullscreen (F)", app.toggle_full)
         self.button(box, "emblem-system-symbolic", "Settings (,)", app.open_settings)
+        if not system.LINUX: self.button(box, "window-minimize-symbolic", "Minimise", lambda: app.win.minimize())
         self.button(box, "window-close-symbolic", "Close (Q)", lambda: app.win.close()).add_css_class("quit")
         self.set_child(box)
         over = Gtk.EventControllerMotion(); over.connect("enter", lambda *_: self.hover(True)); over.connect("leave", lambda *_: self.hover(False))
@@ -227,7 +228,7 @@ class App(Adw.Application):
         self.fake = FakeSwitch() if args.demo else None
         self.s, self.prefs, self.link, self.menus, self.sound2 = saved or settings.Settings(), None, None, None, None
         self.up = self.up2 = None                    # AI upscaling of games and menus
-        self.stream = Stream(None, self.on_frame)
+        self.stream = Stream(None, self.on_frame); self.stream.on_missing = lambda: self.tell(system.FFMPEG_HELP, 8000)
         self.lost = 0
 
     def do_activate(self):
@@ -240,7 +241,7 @@ class App(Adw.Application):
         self.note = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.CROSSFADE, halign=Gtk.Align.CENTER, valign=Gtk.Align.START, can_target=False)
         self.note_text = Gtk.Label(); self.note_text.add_css_class("note"); self.note.set_child(self.note_text); self.note_timer = 0
         self.win = Adw.ApplicationWindow(application=self, title="DockView", default_width=1280, default_height=720); self.win.add_css_class("dock")
-        self.win.set_decorated(False)
+        if system.LINUX: self.win.set_decorated(False)       # elsewhere this would also take away the edges for resizing
         self.bar = Bar(self)
         over = Gtk.Overlay(); over.set_child(self.area); over.add_overlay(self.bar); over.add_overlay(self.note)
         gear = Gtk.Button(tooltip_text="Settings (,)"); gear.add_css_class("corner"); gear.connect("clicked", lambda *_: self.open_settings())
@@ -256,10 +257,10 @@ class App(Adw.Application):
         except OSError: pass
         self.m.sketch = bool(self.fake)
         self.repaint_wall()
-        for sig in (signal.SIGTERM, signal.SIGINT): GLib.unix_signal_add(GLib.PRIORITY_HIGH, sig, lambda: (self.win.close(), False)[1])
+        system.on_stop_signal(lambda: (self.win.close(), False)[1])
         self.win.connect("close-request", lambda *_: (self.shutdown_all(), False)[1])
         keys = Gtk.EventControllerKey(); keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE); keys.connect("key-pressed", self.on_key); self.win.add_controller(keys)
-        self.player = shutil.which("pw-play") or shutil.which("paplay")
+        self.clicker = system.Click()
         self.sound = click_file()
         if self.s["start_full"]: self.win.fullscreen()
         self.win.present()
@@ -407,11 +408,11 @@ class App(Adw.Application):
         except OSError: ok = False
         self.tell("Saved to Pictures / DockView" if ok else "Could not save the screenshot")
 
-    def tell(self, text):
+    def tell(self, text, ms=1800):
         self.note_text.set_text(text); self.note.set_reveal_child(True)
         if self.note_timer: GLib.source_remove(self.note_timer)
         def done(): self.note_timer = 0; self.note.set_reveal_child(False); return False
-        self.note_timer = GLib.timeout_add(1800, done)
+        self.note_timer = GLib.timeout_add(ms, done)
 
     def on_lost(self):
         self.m.linked = False; self.area.changed()
@@ -443,7 +444,7 @@ class App(Adw.Application):
         return False
 
     def click(self):
-        if self.player and self.s["click"]: subprocess.Popen([self.player, self.sound], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if self.s["click"]: self.clicker.play(self.sound)
         return False
 
     def on_frame(self, f):
@@ -478,4 +479,10 @@ if __name__ == "__main__":
     g.add_argument("--demo", action="store_true", help="use a fake Switch controlled by the keyboard")
     g.add_argument("--ip", nargs="+", metavar="ADDRESS", help="use these addresses this time instead of the ones in the settings")
     ap.add_argument("--keep-open", action="store_true", help=argparse.SUPPRESS)      # now a setting
-    App(ap.parse_args()).run([])
+    ap.add_argument("--selfcheck", metavar="FOLDER", help=argparse.SUPPRESS)                 # for testing builds
+    args = ap.parse_args()
+    if args.selfcheck:
+        sys.modules["app"] = sys.modules["__main__"]
+        import selfcheck
+        args.demo = True; sys.exit(selfcheck.run(args.selfcheck, args))
+    App(args).run([])

@@ -2,9 +2,10 @@
 
 Finished pictures normally stay on the graphics card: the helper draws into a few shared pictures and only says
 which one is done. Where that is not possible the pixels are sent back instead, which costs more."""
-import fcntl, os, socket, struct, subprocess, threading
+import os, socket, struct, subprocess, threading
 from gi.repository import Gdk, GLib
 from picture import H, W, Picture
+from system import LINUX, pipe_size
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "upscaler")
 IN_W, IN_H = 1280, 720
@@ -47,7 +48,7 @@ class Lease:
 
 
 def shareable():
-    if os.environ.get("DOCKVIEW_PIPE"): return set()
+    if not LINUX or os.environ.get("DOCKVIEW_PIPE"): return set()
     d = Gdk.Display.get_default()
     f = d and d.get_dmabuf_formats()
     return {m for c, m in (f.get_format(i) for i in range(f.get_n_formats())) if c == XR24} if f else set()
@@ -60,6 +61,7 @@ class Upscaler:
         self.asleep = False                          # nobody can see the window: take frames in, but do nothing with them
         self.slots, self.glow = None, False          # glow: also make a small soft copy for the empty edges
         self.size = IN_SIZE                          # of a video frame
+        if not LINUX: return                         # the helper is only built there; ffmpeg enlarges instead
         self.modifiers = shareable()
         try: self._launch(bool(self.modifiers))
         except OSError as e: print("graphics card scaling off:", e, flush=True); return
@@ -75,8 +77,8 @@ class Upscaler:
             self.sock.settimeout(10)
         else:
             self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0)
-            fcntl.fcntl(self.p.stdout, fcntl.F_SETPIPE_SZ, 1 << 20)
-        fcntl.fcntl(self.p.stdin, fcntl.F_SETPIPE_SZ, 1 << 20)
+            pipe_size(self.p.stdout, 1 << 20)
+        pipe_size(self.p.stdin, 1 << 20)
 
     def _meet(self):
         slots = Slots()

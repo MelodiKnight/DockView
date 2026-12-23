@@ -1,0 +1,66 @@
+name: Windows and Mac apps
+on:
+  workflow_dispatch:
+  push:
+    branches: ["build/**"]
+    paths-ignore: ["**.md", "docs/**"]
+permissions:
+  contents: read
+concurrency: {group: "apps-${{ github.ref }}", cancel-in-progress: true}
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: {run: {shell: "msys2 {0}"}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          pacboy: gtk4:p libadwaita:p python-gobject:p python-cairo:p python-numpy:p python-pillow:p python-cffi:p python-pip:p portaudio:p pyinstaller:p librsvg:p ffmpeg:p
+      - run: python -m pip install --no-deps --break-system-packages sounddevice
+      - name: Check from source
+        run: python app.py --selfcheck check/source
+      - name: Build
+        run: python packaging/build.py
+      - name: Check the finished app
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $env:PATH = "C:\Windows\system32;C:\Windows"
+          $ff = Get-ChildItem -Path "$env:RUNNER_TEMP","D:\a\_temp" -Recurse -Filter ffmpeg.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($ff) { $env:PATH += ";" + $ff.DirectoryName }
+          $p = Start-Process dist\DockView\DockView.exe -ArgumentList "--selfcheck","check\app" -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "it hangs" }
+          Get-Content check\app\report.json
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: {name: check-windows, path: check}
+      - uses: actions/upload-artifact@v4
+        with: {name: DockView-windows, path: dist/DockView-windows.zip, compression-level: 0}
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install gtk4 libadwaita pygobject3 py3cairo librsvg ffmpeg adwaita-icon-theme
+      - run: |
+          PY=$(brew --prefix)/bin/python3; $PY --version
+          $PY -m venv --system-site-packages ../venv
+          ../venv/bin/pip install numpy pillow sounddevice pyinstaller
+      - name: Check from source
+        run: ../venv/bin/python app.py --selfcheck check/source
+      - name: Build
+        if: ${{ !cancelled() }}
+        run: ../venv/bin/python packaging/build.py
+      - name: Check the finished app
+        if: ${{ !cancelled() }}
+        run: |
+          env -i HOME="$HOME" PATH=/usr/bin:/bin TMPDIR="$TMPDIR" dist/DockView.app/Contents/MacOS/DockView --selfcheck "$PWD/check/app"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: {name: check-mac, path: check}
+      - uses: actions/upload-artifact@v4
+        with: {name: DockView-mac, path: "dist/*.dmg", compression-level: 0}

@@ -2,8 +2,10 @@
 
 Sound and picture leave ffmpeg through separate pipes that are always emptied at once. Anything that
 arrives too late is dropped instead of queued, so a delay can never build up."""
-import array, collections, fcntl, os, select, shutil, subprocess, termios, threading, time
+import array, collections, os, select, socket, subprocess, threading, time
 import numpy as np
+import system
+from system import tied
 from gi.repository import GLib
 from picture import H, W, Picture
 from upscale import IN_SIZE
@@ -14,14 +16,9 @@ CHUNK = 1920                    # 10 ms of 48 kHz 16-bit stereo
 MAX_CHUNKS = 8                  # never hold more than 80 ms of sound
 
 
-def tied(cmd):
-    """Make a helper stop when the app does, even after a crash. A paused one would otherwise keep the Switch busy."""
-    exe = shutil.which("setpriv")
-    return [exe, "--pdeathsig", "KILL", *cmd] if exe else cmd
-
-
 def waiting(fd):
     """How many bytes are in a pipe. Readable but empty means it was closed."""
+    import fcntl, termios
     n = array.array("i", [0]); fcntl.ioctl(fd, termios.FIONREAD, n); return n[0]
 
 
@@ -29,14 +26,9 @@ class Speaker:
     """Plays raw sound with little delay, dropping the oldest part when it falls behind."""
     def __init__(self):
         self.q, self.ready, self.closed = collections.deque(maxlen=MAX_CHUNKS), threading.Event(), False
-        exe = shutil.which("pacat")
-        self.p = exe and subprocess.Popen(
-            [exe, "--playback", "--raw", "--format=s16le", "--rate=48000", "--channels=2", "--latency-msec=40",
-             "--client-name=DockView", "--stream-name=Game sound"],
-            stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
-        if self.p:
-            fcntl.fcntl(self.p.stdin, fcntl.F_SETPIPE_SZ, 4096)
-            threading.Thread(target=self._play, daemon=True).start()
+        try: self.out = system.sound_output()
+        except OSError as e: self.out = None; print(e, flush=True); return
+        self.t = threading.Thread(target=self._play, daemon=True); self.t.start()
 
     def add(self, data):
         self.q.append(data); self.ready.set()
@@ -45,12 +37,14 @@ class Speaker:
         try:
             while not self.closed:
                 self.ready.wait(); self.ready.clear()
-                while self.q and not self.closed: self.p.stdin.write(self.q.popleft())
+                while self.q and not self.closed: self.out.write(self.q.popleft())
         except (OSError, ValueError): pass           # player gone: carry on without sound
 
     def close(self):
         self.closed = True; self.ready.set()
-        if self.p: self.p.kill(); self.p.wait()
+        if self.out:
+            if not system.LINUX: self.t.join(1)      # these must not be closed in the middle of a write
+            self.out.close()
 
 
 def louder(data, v):
@@ -64,6 +58,7 @@ class Stream:
         self.url, self.on_frame = url, on_frame      # url None = test picture
         self.proc, self.retry, self.audio, self.said = None, 0, True, None
         self.volume, self.last = 1.0, 0.0            # last: when a frame or a new connection last came
+        self.on_missing = lambda: None               # ffmpeg is not installed
         self.newest, self.pending, self.lock = None, False, threading.Lock()
 
     def input(self):
@@ -71,11 +66,11 @@ class Stream:
         return ["-fflags", "nobuffer", "-flags", "low_delay", "-threads", "1", "-analyzeduration", "1000000",
                 "-rtsp_transport", "tcp", "-i", self.url]
 
-    def command(self, sound_fd, ai=False):
-        cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", *self.input(),
+    def command(self, sound_to, ai=False):
+        cmd = [system.tool("ffmpeg") or "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", *self.input(),
                "-map", "0:v:0", "-fps_mode", "passthrough", "-vf", "format=yuv420p" if ai else SHARP, "-f", "rawvideo", "pipe:1"]
-        if sound_fd is not None:
-            cmd += ["-map", "0:a:0", "-ar", "48000", "-ac", "2", "-flush_packets", "1", "-f", "s16le", f"pipe:{sound_fd}"]
+        if sound_to is not None:
+            cmd += ["-map", "0:a:0", "-ar", "48000", "-ac", "2", "-flush_packets", "1", "-f", "s16le", sound_to]
         return cmd
 
     def go(self, url):                               # keep the connection; only a new address needs a new one
@@ -88,14 +83,23 @@ class Stream:
     def start(self):
         if self.proc or self.retry: return
         self.last = time.monotonic()
-        r = w = None
-        if self.url and self.audio: r, w = os.pipe()
+        r = w = to = None
+        if self.url and self.audio:
+            if system.WINDOWS:                       # no extra pipes there: the sound comes over a connection inside this computer
+                r = socket.create_server(("127.0.0.1", 0), backlog=1); to = f"tcp://127.0.0.1:{r.getsockname()[1]}"
+            else: r, w = os.pipe(); to = f"pipe:{w}"
         ai = bool(self.up and self.up.ok)
-        self.proc = subprocess.Popen(tied(self.command(w, ai)), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                     pass_fds=() if w is None else (w,))
-        fcntl.fcntl(self.proc.stdout, fcntl.F_SETPIPE_SZ, 1 << 20)   # fewer round trips per frame
-        if w is not None:
-            os.close(w)
+        try:
+            self.proc = subprocess.Popen(tied(self.command(to, ai)), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                         pass_fds=() if w is None else (w,), **system.QUIET)
+        except OSError as e:                         # not installed: keep trying, it may come
+            for x in (r, w):
+                if x is not None: x.close() if system.WINDOWS else os.close(x)
+            if str(e) != self.said: self.said = str(e); print("stream:", e, flush=True); self.on_missing()
+            self.retry = GLib.timeout_add(5000, self._again); return
+        system.pipe_size(self.proc.stdout, 1 << 20)                  # fewer round trips per frame
+        if w is not None: os.close(w)
+        if r is not None:
             threading.Thread(target=self._sound, args=(r,), daemon=True).start()
         threading.Thread(target=self._read, args=(self.proc, ai), daemon=True).start()
 
@@ -106,12 +110,20 @@ class Stream:
             p.kill()
         with self.lock: self.newest = None
 
-    def _sound(self, fd):
+    def _sound(self, src):
         speaker = None
-        with os.fdopen(fd, "rb") as f:
-            while data := f.read(CHUNK):
-                speaker = speaker or Speaker()
-                speaker.add(louder(data, self.volume))
+        if system.WINDOWS:
+            try:
+                with src: src.settimeout(20); s, _ = src.accept()
+                with s: s.settimeout(None); f = s.makefile("rb")
+            except OSError: return
+        else: f = os.fdopen(src, "rb")
+        try:
+            with f:
+                while data := f.read(CHUNK):
+                    speaker = speaker or Speaker()
+                    speaker.add(louder(data, self.volume))
+        except OSError: pass                         # ffmpeg was stopped
         if speaker: speaker.close()
 
     def _read(self, p, ai):
