@@ -83,7 +83,7 @@ sudo pacman -S --needed python gtk4 libadwaita python-gobject python-cairo pytho
 
 | | Windows | Mac with Apple chip |
 |---|---|---|
-| **File** | `DockView-windows.zip` | `DockView-mac-arm64.dmg`, once it passes its checks |
+| **File** | `DockView-windows.zip` | `DockView-mac-arm64.dmg` |
 | **Install** | Unpack it anywhere and open `DockView.exe` | Open it and drag DockView to Applications |
 | **For games** | `winget install Gyan.FFmpeg` | `brew install ffmpeg` |
 | **First start** | *More info → Run anyway* | *System Settings → Privacy & Security → Open Anyway* |
