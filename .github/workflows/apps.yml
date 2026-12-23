@@ -48,6 +48,7 @@ jobs:
         run: gh release upload "$GITHUB_REF_NAME" dist/DockView-windows.zip || true      # it may be there already
   mac:
     runs-on: macos-15
+    env: {CI: "1", GSK_RENDERER: cairo}      # these machines have no graphics card
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -65,7 +66,7 @@ jobs:
       - name: Check the finished app
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          env -i HOME="$HOME" PATH=/usr/bin:/bin TMPDIR="$TMPDIR" dist/DockView.app/Contents/MacOS/DockView --selfcheck "$PWD/check/app"
+          env -i CI=1 GSK_RENDERER=cairo HOME="$HOME" PATH=/usr/bin:/bin TMPDIR="$TMPDIR" dist/DockView.app/Contents/MacOS/DockView --selfcheck "$PWD/check/app"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: {name: check-mac, path: check}
