@@ -2,14 +2,13 @@
 // It changes no settings. The only thing it writes is its own log. A PC with the key can ask for a picture of the screen.
 #include <stdarg.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <switch.h>
 #include "core.h"
 #include "net.h"
 
 #define CONTROLLER_APPLET 0x0100000000001003ULL
-#define HEAP_SIZE 0x98000
+#define HEAP_SIZE 0x74000        // mostly for the network
 #define LOG_DIR "/config/dockview"
 #define LOG_PATH LOG_DIR "/log.txt"
 #define KEY_PATH LOG_DIR "/key.txt"
@@ -208,14 +207,35 @@ static size_t sound_next(const uint8_t **data) {
 
 static void sound_main(void *arg) { (void)arg; for (;;) sound_step(key, sound_next, sound_stop); }
 
+// ---- names and icons of games and homebrew: one buffer, too big to have twice ----
+static NsApplicationControlData control;
+static Mutex control_lock;
+static u8 icon_stack[0x4000] __attribute__((aligned(0x1000)));
+static volatile u32 icon_error, icon_size;                      // for the log
+
+static size_t icon_get(uint64_t id, const uint8_t **data) {
+    u64 size = 0;
+    mutexLock(&control_lock);
+    *data = control.icon;
+    if (!have_ns) return 0;
+    Result rc = nsGetApplicationControlData(NsApplicationControlSource_Storage, id, &control, sizeof control, &size);
+    if (R_FAILED(rc)) { icon_error = rc; return 0; }
+    if (size <= sizeof control.nacp || size > sizeof control) return 0;
+    return icon_size = (u32)(size - sizeof control.nacp);
+}
+
+static void icon_done(void) { mutexUnlock(&control_lock); }
+static void icon_main(void *arg) { (void)arg; for (;;) icon_step(key, icon_get, icon_done); }
+
 static void start_screen(void) {
-    static Thread t, t2, t3;
+    static Thread t, t2, t3, t4;
     FsFile f;
     u64 got = 0;
     if (!have_log || R_FAILED(fsFsOpenFile(&sd, KEY_PATH, FsOpenMode_Read, &f))) { say("menu pictures: off, no key file"); return; }
     fsFileRead(&f, 0, key, KEY_LEN, FsReadOption_None, &got);
     fsFileClose(&f);
     if (got != KEY_LEN) { say("menu pictures: off, bad key file"); return; }
+    if (step("icon thread", threadCreate(&t4, icon_main, NULL, icon_stack, sizeof icon_stack, 51, -2))) threadStart(&t4);
     if (!step("menu pictures", capsscInitialize())) return;
     if (!step("sending thread", threadCreate(&t3, send_main, NULL, send_stack, sizeof send_stack, 49, -2)) || R_FAILED(threadStart(&t3))) return;
     if (step("picture thread", threadCreate(&t, screen_main, NULL, screen_stack, sizeof screen_stack, 50, -2))) threadStart(&t);
@@ -286,7 +306,7 @@ static void read_games(Core *c) {
     s32 n = 0;
     if (!have_ns || R_FAILED(nsListApplicationRecord(rec, MAX_GAMES, 0, &n))) return;
     if (n > MAX_GAMES) n = MAX_GAMES;
-    NsApplicationControlData *data = NULL;
+    if (!mutexTryLock(&control_lock)) return;                    // an icon is being sent: next time
     for (s32 i = 0; i < n; i++) {
         int known = -1;
         for (int k = 0; k < c->game_count; k++) if (c->game_ids[k] == rec[i].application_id) known = k;
@@ -294,12 +314,11 @@ static void read_games(Core *c) {
         const char *title = NULL;
         u64 size = 0;
         NacpLanguageEntry *e = NULL;
-        if (!data) data = malloc(sizeof *data);
-        if (data && R_SUCCEEDED(nsGetApplicationControlData(NsApplicationControlSource_Storage, rec[i].application_id, data, sizeof *data, &size))
-            && size >= sizeof(NacpStruct) && R_SUCCEEDED(nacpGetLanguageEntry(&data->nacp, &e)) && e) title = e->name;
+        if (R_SUCCEEDED(nsGetApplicationControlData(NsApplicationControlSource_Storage, rec[i].application_id, &control, sizeof control, &size))
+            && size >= sizeof(NacpStruct) && R_SUCCEEDED(nacpGetLanguageEntry(&control.nacp, &e)) && e) title = e->name;
         core_name(names[i], title, sizeof e->name, rec[i].application_id);
     }
-    free(data);
+    mutexUnlock(&control_lock);
     for (s32 i = 0; i < n; i++) { c->game_ids[i] = rec[i].application_id; memcpy(c->games[i], names[i], NAME_LEN); }
     c->game_count = n;
 }
@@ -358,6 +377,10 @@ int main(void) {
         if (sound_error != told_sound) { told_sound = sound_error; say("menu sound step %u failed: 0x%x", sound_where, told_sound); }
         if (sound_format != told_format) { told_format = sound_format; say("menu sound recording, format %u", told_format); }
         if (sound_peak && !told_peak) { told_peak = true; say("menu sound heard, level %u", sound_peak); }
+        static u32 told_icon_error;
+        static bool told_icon;
+        if (icon_error != told_icon_error) { told_icon_error = icon_error; say("icon failed: 0x%x", told_icon_error); }
+        if (icon_size && !told_icon) { told_icon = true; say("first icon: %u bytes", icon_size); }
         if (shot_size && !told_size) { told_size = true; say("first picture: %u bytes in %u ms", shot_size, shot_ms); }
         net_poll();
         static int shown = -1;

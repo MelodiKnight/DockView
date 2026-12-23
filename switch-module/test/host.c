@@ -48,13 +48,15 @@ static size_t tone(const uint8_t **d) { static int16_t v[1920]; static int t; na
 static void quiet(void) {}
 static void *sound_main(void *key) { for (;;) sound_step(key, tone, quiet); return NULL; }
 static void *screen_main(void *key) { static uint8_t buf[2][600004]; for (;;) screen_step(key, grab, buf[0], buf[1], sizeof buf[0]); return NULL; }
+static size_t icon(uint64_t id, const uint8_t **d) { *d = jpeg; return id == 2 ? jpeg_len : 0; }
+static void *icon_main(void *key) { for (;;) icon_step(key, icon, quiet); return NULL; }
 static void *send_main(void *a) { (void)a; for (;;) screen_send_step(); return NULL; }
 
 int main(int argc, char **argv) {
     checks();
     if (argc > 2) {             // host KEY picture.jpg
         FILE *f = fopen(argv[2], "rb"); assert(f); jpeg_len = fread(jpeg, 1, sizeof jpeg, f); fclose(f);
-        pthread_t t; pthread_create(&t, NULL, screen_main, argv[1]); pthread_create(&t, NULL, send_main, NULL); pthread_create(&t, NULL, sound_main, argv[1]);
+        pthread_t t; pthread_create(&t, NULL, screen_main, argv[1]); pthread_create(&t, NULL, send_main, NULL); pthread_create(&t, NULL, sound_main, argv[1]); pthread_create(&t, NULL, icon_main, argv[1]);
     }
     static Core c; static char j[JSON_MAX];
     const char *names[] = {"Pokémon \"Test\"", "Back\\slash", "ゲーム"};

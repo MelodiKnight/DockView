@@ -101,7 +101,7 @@ class Model:
         self.docked, self.dock_t = False, -99.0
         self.moved_t, self.animate = -99.0, True   # when it was really docked or undocked
         self.screen, self.screen_t = "home", -99.0
-        self.title, self.battery, self.charging = "", 100, False
+        self.title, self.app, self.battery, self.charging = "", "", 100, False
         self.games, self.selected, self.pads = [], 0, []
         self.pad_t, self.toast = {}, None
         self.hint = "Check that it is awake and on the same network"
@@ -146,6 +146,7 @@ class Model:
             self.screen, self.screen_t = s["screen"], now
         if s.get("theme") in ("light", "dark"): self.theme = s["theme"]
         if isinstance(s.get("title"), str): self.title = s["title"]
+        self.app = s["app"] if isinstance(s.get("app"), str) else ""
         if isinstance(s.get("battery"), (int, float)): self.battery = max(0, min(100, int(s["battery"])))
         if isinstance(s.get("charging"), bool): self.charging = s["charging"]
         if isinstance(s.get("games"), list): self.games = [str(g) for g in s["games"]][:12]

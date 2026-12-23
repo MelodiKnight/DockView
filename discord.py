@@ -1,5 +1,5 @@
 """Shows the game you play on your Discord profile, through the Discord app on this computer. Off unless you turn it on."""
-import base64, itertools, json, os, struct, sys, threading, time, urllib.request
+import base64, hashlib, itertools, json, os, struct, sys, threading, time, urllib.request
 
 APP_ID = os.environ.get("DOCKVIEW_DISCORD_ID", "1585396236863938602")       # the number of the application at discord.com/developers; it is not a secret
 EVERY = 5                                                # Discord does not want changes more often
@@ -55,15 +55,22 @@ class Line:
 SWITCH = "https://raw.githubusercontent.com/MelodiKnight/dockview/main/data/switch-icons.json"       # the icons games have on the console, see data/make_icons.py
 ESHOP = "https://img-eshop.cdn.nintendo.net/i/{}.jpg"
 LIST = "https://discord.com/api/v9/applications/detectable"      # every game Discord knows, for the few that are not in there
-OWN = "https://raw.githubusercontent.com/MelodiKnight/dockview/main/icons/dockview.png"       # for homebrew, which has no public icon
 PICTURE = "https://cdn.discordapp.com/app-icons/{}/{}.png?size=512"
 
 
 def plain(name): return "".join(c for c in name.casefold().replace("&", "and") if c.isalnum())
 
 
+def fetch(url, body=None, headers={}):
+    import ssl
+    safe = ssl.create_default_context()
+    try: import certifi; safe.load_verify_locations(certifi.where())         # packaged apps on macOS bring their own
+    except ImportError: pass
+    with urllib.request.urlopen(urllib.request.Request(url, body, {"User-Agent": "game-activity/1.0", **headers}), timeout=15, context=safe) as f: return f.read()
+
+
 class Pictures:
-    """The icon of a game. The whole lists are fetched about once a week, so nobody learns which game was looked up."""
+    """The icon of a game from public lists, for when the Switch's own can't be used. The whole lists are fetched about once a week, so nobody learns which game was looked up."""
     WEEK = 7 * 86400
 
     def __init__(self, folder): self.path, self.known, self.tried = os.path.join(folder, "game-icons.json"), None, -1e9
@@ -74,21 +81,14 @@ class Pictures:
             return time.time() - os.path.getmtime(self.path) < self.WEEK
         except (OSError, ValueError): return False
 
-    def get(self, url):
-        import ssl
-        safe = ssl.create_default_context()
-        try: import certifi; safe.load_verify_locations(certifi.where())     # packaged apps on macOS bring their own
-        except ImportError: pass
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "game-activity/1.0"}), timeout=15, context=safe) as f: return json.load(f)
-
     def fetch(self):
         known, failed = {}, None
         try:
-            got = self.get(SWITCH); links = [ESHOP.format(base64.b64decode(i + "=").hex()) for i in got["icons"]]
+            got = json.loads(fetch(SWITCH)); links = [ESHOP.format(base64.b64decode(i + "=").hex()) for i in got["icons"]]
             known = {name: links[n] for name, n in got["names"].items()}
         except Exception as e: failed = e
         try:
-            for g in self.get(LIST):
+            for g in json.loads(fetch(LIST)):
                 pic = g.get("cover_image_hash") or g.get("icon_hash")       # many icons are tiny
                 if pic: known.setdefault(plain(g["name"]), PICTURE.format(g["id"], pic))
         except Exception as e: failed = failed or e
@@ -102,7 +102,47 @@ class Pictures:
                 self.tried = time.monotonic()
                 try: self.fetch()
                 except Exception as e: print("discord: no game pictures:", e, flush=True)
-        return (self.known or {}).get(plain(game), OWN)
+        return (self.known or {}).get(plain(game))
+
+
+class Icons:
+    """The console's own icon for whatever is running, homebrew too. Discord only takes links, so the picture goes to a
+    free host that deletes it after 3 days. It is sent again when it is needed after that, or has changed."""
+    HOST, LINK, KEEP = "https://litterbox.catbox.moe/resources/internals/api.php", "https://litter.catbox.moe/", 70 * 3600
+
+    def __init__(self, folder, ask):
+        self.path, self.ask, self.links = os.path.join(folder, "sent-icons.json"), ask, {}       # ask: app id -> JPEG
+        try:
+            with open(self.path, encoding="utf-8") as f: self.links = {str(k): (str(h), str(u), float(t)) for k, (h, u, t) in json.load(f).items()}
+        except (OSError, ValueError, TypeError, AttributeError): pass
+
+    def send(self, jpeg):
+        line = "----" + hashlib.sha256(jpeg).hexdigest()[:32]; part = f'--{line}\r\nContent-Disposition: form-data; name="{{}}"'
+        body = (part.format("reqtype") + "\r\n\r\nfileupload\r\n" + part.format("time") + "\r\n\r\n72h\r\n" + part.format("fileToUpload")
+                + '; filename="icon.jpg"\r\nContent-Type: image/jpeg\r\n\r\n').encode() + jpeg + f"\r\n--{line}--\r\n".encode()
+        link = fetch(self.HOST, body, {"Content-Type": "multipart/form-data; boundary=" + line}).decode("utf-8", "replace").strip()
+        if not link.startswith(self.LINK) or len(link) > 200: raise OSError("the picture host did not take the icon")
+        return link
+
+    def of(self, app):
+        if not (app and self.ask): return None
+        now = time.time(); old = self.links.get(app)
+        if old and not 0 <= now - old[2] < self.KEEP: old = None
+        for wait in (0, 2, 4):                      # the console is busy while a game starts
+            time.sleep(wait)
+            try: jpeg = self.ask(app); break
+            except (OSError, ValueError) as e: jpeg = None; print("discord: no icon from the Switch:", e, flush=True)
+        if not jpeg: return old and old[1]
+        name = hashlib.sha256(jpeg).hexdigest()
+        if old and old[0] == name: return old[1]
+        try: link = self.send(jpeg)
+        except (OSError, ValueError) as e: print("discord: icon not sent:", e, flush=True); return None
+        self.links = {k: v for k, v in self.links.items() if 0 <= now - v[2] < self.KEEP}; self.links[app] = (name, link, now)
+        try:
+            with open(self.path + ".new", "w", encoding="utf-8") as f: json.dump(self.links, f)
+            os.replace(self.path + ".new", self.path)
+        except OSError: pass
+        return link
 
 
 def activity(game, since, below=False, picture=None):
@@ -113,20 +153,20 @@ def activity(game, since, below=False, picture=None):
 
 
 class Discord(threading.Thread):
-    def __init__(self, folder, app_id=None):
+    def __init__(self, folder, ask=None, app_id=None):
         super().__init__(daemon=True)
-        self.pictures = Pictures(folder)
+        self.pictures, self.icons, self.app = Pictures(folder), Icons(folder, ask), ""
         self.app_id, self.want, self.since, self.change, self.said, self.shown = app_id or APP_ID, "", 0.0, threading.Event(), None, None
         self.count, self.running = itertools.count(1), False
 
-    def show(self, game):
-        """The game being played, or "" for nothing. Returns at once."""
+    def show(self, game, app=""):
+        """The game being played and its program id, or "" for nothing. Returns at once."""
         if game == self.want: return
-        self.want, self.since = game, time.time(); self.change.set()
+        self.app = app; self.want, self.since = game, time.time(); self.change.set()
         if game and self.app_id and not self.running: self.running = True; self.start()
 
     def send(self, line, game):
-        picture = self.pictures.of(game) if game else None
+        picture = (self.icons.of(self.app) or self.pictures.of(game)) if game else None
         def put(below): return line.ask(1, {"cmd": "SET_ACTIVITY", "nonce": str(next(self.count)), "args": {"pid": os.getpid(), "activity": activity(game, self.since, below, picture)}})
         if (put(False).get("data") or {}).get("name") != game[:128].ljust(2) and game: put(True)
 

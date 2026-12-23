@@ -15,7 +15,7 @@ import settings
 import system
 from picture import Picture
 from fake_switch import FakeSwitch
-from link import PORT, Link, Pulse
+from link import PORT, Link, Pulse, icon
 from menus import Menus, Sound, load_key
 from stream import Stream
 from discord import Discord
@@ -228,7 +228,7 @@ class App(Adw.Application):
         self.args, self.m, self.win = args, screens.Model(), None
         self.fake = FakeSwitch() if args.demo else None
         self.s, self.prefs, self.link, self.menus, self.sound2 = saved or settings.Settings(), None, None, None, None
-        self.discord = Discord(os.path.dirname(MEMORY))
+        self.discord = Discord(os.path.dirname(MEMORY), None if args.demo else lambda app: icon(self.link.host, load_key(), app))
         self.up = self.up2 = None                    # AI upscaling of games and menus
         self.stream = Stream(None, self.on_frame); self.stream.on_missing = lambda: self.tell(system.FFMPEG_HELP, 8000)
         self.lost = 0
@@ -361,7 +361,7 @@ class App(Adw.Application):
         self.choose(); self.area.changed(); self.tell_discord()
         return False
 
-    def tell_discord(self): self.discord.show(self.m.title if self.s["discord"] and self.m.docked else "")
+    def tell_discord(self): self.discord.show(self.m.title if self.s["discord"] and self.m.docked else "", self.m.app)
 
     def choose(self):                                # menu pictures are only needed while there is no game video
         game = self.m.screen == "game" and self.m.frame          # the video, which also has the sound of the game

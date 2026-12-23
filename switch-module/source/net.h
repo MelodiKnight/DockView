@@ -6,6 +6,7 @@
 #define NET_PORT 6970       // state, send only
 #define SCREEN_PORT 6971    // menu pictures, needs the key
 #define SOUND_PORT 6972     // menu sound, needs the key
+#define ICON_PORT 6973      // icons of games and homebrew, needs the key
 #define KEY_LEN 32
 
 typedef struct { int fd, port, idle, failures, problem, reopened; const char *where; int empty; } Listener;
@@ -29,4 +30,9 @@ void screen_reset(void);                            // from any thread: drop the
 extern Listener sound_listener;
 void sound_step(const char key[KEY_LEN], size_t (*next)(const uint8_t **data), void (*stop)(void));
 void screen_step(const char key[KEY_LEN], Grab grab, uint8_t *a, uint8_t *b, size_t size);
-void screen_send_step(void);                         // on its own thread   // call in a loop on its own thread
+void screen_send_step(void);                         // on its own thread
+
+// Icons: the client sends the key and a little-endian 64-bit program id, and gets a little-endian 32-bit
+// size and a JPEG (size 0: no icon). One icon per connection. get: the icon, valid until done is called.
+extern Listener icon_listener;
+void icon_step(const char key[KEY_LEN], size_t (*get)(uint64_t id, const uint8_t **data), void (*done)(void));

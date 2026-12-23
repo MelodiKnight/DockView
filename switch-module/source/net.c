@@ -126,8 +126,8 @@ bool net_send(const char *data, size_t len) {
 // ---- menu pictures ----
 Listener screen_listener = LISTENER(SCREEN_PORT);
 static volatile int viewer = -1;
-static volatile bool viewer_stale, hearer_stale;
-void screen_reset(void) { viewer_stale = hearer_stale = true; }
+static volatile bool viewer_stale, hearer_stale, icon_stale;
+void screen_reset(void) { viewer_stale = hearer_stale = icon_stale = true; }
 
 static bool wait_for(int fd, short what, int ms) {
     struct pollfd p = {.fd = fd, .events = what};
@@ -144,15 +144,20 @@ static bool send_all(int fd, const uint8_t *data, size_t len) {
     return true;
 }
 
-static bool knows_key(int fd, const char *key) {
-    char got[KEY_LEN];
+static bool read_all(int fd, void *out, size_t len) {
     size_t have = 0;
-    while (have < KEY_LEN) {
+    while (have < len) {
         if (!wait_for(fd, POLLIN, 1000)) return false;
-        ssize_t n = recv(fd, got + have, KEY_LEN - have, 0);
+        ssize_t n = recv(fd, (char *)out + have, len - have, 0);
         if (n <= 0) return false;
         have += (size_t)n;
     }
+    return true;
+}
+
+static bool knows_key(int fd, const char *key) {
+    char got[KEY_LEN];
+    if (!read_all(fd, got, KEY_LEN)) return false;
     unsigned char diff = 0;
     for (int i = 0; i < KEY_LEN; i++) diff |= (unsigned char)(got[i] ^ key[i]);
     return diff == 0;
@@ -225,4 +230,27 @@ void sound_step(const char key[KEY_LEN], size_t (*next)(const uint8_t **data), v
     ssize_t r = recv(hearer, &gone, 1, 0);           // only to notice that the client left
     bool ok = r > 0 || (r < 0 && (errno == EAGAIN || errno == EWOULDBLOCK));
     if (!ok || (n && !send_all(hearer, data, n))) { drop_client(&hearer); stop(); }
+}
+
+// ---- icons ----
+Listener icon_listener = LISTENER(ICON_PORT);
+
+void icon_step(const char key[KEY_LEN], size_t (*get)(uint64_t id, const uint8_t **data), void (*done)(void)) {
+    if (icon_stale) { icon_stale = false; listener_close(&icon_listener); }
+    int fd = listener_accept(&icon_listener, false);
+    if (fd < 0) { usleep(50000); return; }
+    uint8_t ask[8], size[4];
+    if (knows_key(fd, key) && read_all(fd, ask, sizeof ask)) {
+        uint64_t id = 0;
+        for (int i = 0; i < 8; i++) id |= (uint64_t)ask[i] << (8 * i);
+        const uint8_t *data = NULL;
+        size_t n = get(id, &data);
+        for (int i = 0; i < 4; i++) size[i] = (uint8_t)(n >> (8 * i));
+        if (send_all(fd, size, sizeof size) && send_all(fd, data, n)) {
+            uint8_t end;                            // wait until the client has it all: dropping it now would lose the rest
+            if (wait_for(fd, POLLIN, 3000)) recv(fd, &end, 1, 0);
+        }
+        done();
+    }
+    drop_client(&fd);
 }

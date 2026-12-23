@@ -111,7 +111,7 @@ class Prefs(Adw.PreferencesDialog):
             self.group("Window", self.toggle("start_full", "Open in fullscreen"), self.toggle("dock_full", "Fullscreen when docked", "And back to a window when you undock"),
                        self.toggle("hide_undocked", "Hide while undocked", "Comes back when you dock")),
             self.group("Docking", self.toggle("animation", "Docking animation"), self.toggle("click", "Docking sound")),
-            *([self.group("Discord", self.toggle("discord", "Show my game on Discord", "Your friends see what you play while docked. Needs the Discord app"))] if APP_ID else []),
+            *([self.group("Discord", self.toggle("discord", "Show my game on Discord", "Your friends see what you play while docked. The game's icon is uploaded to litterbox.catbox.moe for 3 days, because Discord needs a link"))] if APP_ID else []),
             self.group("Keyboard", *keys), self.group("", reset))
 
     # ---------- behaviour ----------

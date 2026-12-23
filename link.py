@@ -1,8 +1,8 @@
 """Connection to the Switch module: TCP, one JSON object per line. The Switch is the server."""
-import concurrent.futures, ipaddress, json, socket, threading, time
+import concurrent.futures, ipaddress, json, socket, struct, threading, time
 from system import Ping
 
-PORT = 6970
+PORT, ICON_PORT = 6970, 6973
 CONNECT = 2.0
 TIMEOUT = 4.0          # the module sends its state at least once a second
 
@@ -80,6 +80,18 @@ class Pulse(threading.Thread):
                 for t in ping.ask(self.host, end): self.last = t
             except OSError: pass
             time.sleep(max(0, end - time.monotonic()))
+
+
+def icon(host, key, app, port=ICON_PORT):
+    """The icon the console shows for this game or homebrew, as a JPEG. None if it has none; OSError if the module can't be asked."""
+    with socket.create_connection((host, port), timeout=2) as s:
+        s.settimeout(5); s.sendall(key.encode() + struct.pack("<Q", int(app, 16)))
+        out = b""
+        while len(out) < 4 or len(out) < 4 + min(struct.unpack("<I", out[:4])[0], 1 << 20):
+            data = s.recv(65536)
+            if not data: raise OSError("closed")
+            out += data
+    return out[4:] if out[4:6] == b"\xff\xd8" else None
 
 
 def probe(host, port=PORT, timeout=2.0):
