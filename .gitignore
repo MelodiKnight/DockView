@@ -1,0 +1,11 @@
+# yours, never publish: secret key, addresses, a picture of your home screen
+key.txt
+settings.json
+home.jpg
+*.log
+*.new
+# made by building
+__pycache__/
+upscaler/upscale
+switch-module/build/
+switch-module/sd/
