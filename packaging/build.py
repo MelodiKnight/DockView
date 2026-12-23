@@ -11,4 +11,8 @@ if sys.platform == "darwin":
     stage = os.path.join(B, "dmg"); shutil.rmtree(stage, ignore_errors=True); os.makedirs(stage)
     subprocess.run(["ditto", "dist/DockView.app", os.path.join(stage, "DockView.app")], check=True); os.symlink("/Applications", os.path.join(stage, "Applications"))
     subprocess.run(["hdiutil", "create", "-volname", "DockView", "-srcfolder", stage, "-ov", "-format", "UDZO", f"dist/DockView-mac-{platform.machine()}.dmg"], check=True)
-else: shutil.make_archive(os.path.join("dist", "DockView-windows"), "zip", "dist", "DockView")
+else:                                                # the libraries in it come from MSYS2 and keep their own licences
+    lic = os.path.join(os.path.dirname(os.path.dirname(sys.executable)), "share", "licenses"); to = os.path.join("dist", "DockView", "licenses")
+    shutil.copytree(lic, to, dirs_exist_ok=True); shutil.copy("LICENSE", os.path.join(to, "DockView-LICENSE.txt"))
+    with open(os.path.join(to, "README.txt"), "w") as f: f.write("DockView is MIT licensed. It comes with GTK, Python and other libraries as separate files, built by MSYS2.\nTheir licences are in this folder; their source code is at https://packages.msys2.org\n")
+    shutil.make_archive(os.path.join("dist", "DockView-windows"), "zip", "dist", "DockView")

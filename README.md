@@ -69,11 +69,12 @@ sudo pacman -S --needed python gtk4 libadwaita python-gobject python-cairo pytho
 > **New, and not yet tried with a real console.** Both are built and checked automatically with a pretend one.
 > [Tell us how it runs for you](../../issues/new?template=feedback.yml), good or bad.
 
+**[⬇ Download from the newest release](../../releases/latest)**
+
 | | Windows | Mac with Apple chip |
 |---|---|---|
-| **Download** | `DockView-windows` | `DockView-mac` |
-| **Where** | [Finished builds](../../actions/workflows/apps.yml): open the newest one with a green tick, then scroll to *Artifacts* | the same place |
-| **Install** | Unpack it anywhere and open `DockView.exe` | Open the `.dmg` and drag DockView to Applications |
+| **File** | `DockView-windows.zip` | `DockView-mac-arm64.dmg`, once it passes its checks |
+| **Install** | Unpack it anywhere and open `DockView.exe` | Open it and drag DockView to Applications |
 | **For games** | `winget install Gyan.FFmpeg` | `brew install ffmpeg` |
 | **First start** | *More info → Run anyway* | *System Settings → Privacy & Security → Open Anyway* |
 
@@ -82,16 +83,24 @@ The warning at the first start appears because the apps aren't signed. There's n
 ### 2. Connect the console
 
 1. Start DockView once. It makes your secret key, `key.txt`: in `~/.local/share/dockview` on Linux, or press *Show* in the settings on Windows and Mac.
-2. Build the module with Docker:
-
-       cd switch-module
-       docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" -w /work devkitpro/devkita64 make
-
-3. Copy what is inside `switch-module/sd/` to the root of the SD card, copy `key.txt` to `config/dockview/key.txt` on the SD card, and reboot the console.
+2. Get `DockView-switch-module.zip` from the [newest release](../../releases/latest).
+3. Unpack it to the root of the SD card, copy `key.txt` to `config/dockview/key.txt` on the SD card, and reboot the console.
 4. In DockView, open Settings and enter the console's address, or press Search.
 
 > [!TIP]
 > No console at hand? `python3 app.py --demo` pretends to have one: **D** docks, **G** starts a game, **H** goes home.
+
+<details>
+<summary><b>Build the module yourself</b></summary>
+
+With Docker; the finished files are then in `switch-module/sd/`:
+
+```sh
+cd switch-module
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" -w /work devkitpro/devkita64 make
+```
+
+</details>
 
 <details>
 <summary><b>Remove it again</b></summary>

@@ -1,11 +1,11 @@
-name: Windows and Mac apps
+name: Downloads
 on:
   workflow_dispatch:
   push:
     branches: ["build/**"]
-    paths-ignore: ["**.md", "docs/**"]
+    tags: ["v*"]
 permissions:
-  contents: read
+  contents: write      # only used to add the finished files to a release
 jobs:
   windows:
     runs-on: windows-latest
@@ -41,6 +41,11 @@ jobs:
         with: {name: check-windows, path: check}
       - uses: actions/upload-artifact@v4
         with: {name: DockView-windows, path: dist/DockView-windows.zip, compression-level: 0}
+      - name: Add to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
+        run: gh release upload "$GITHUB_REF_NAME" dist/DockView-windows.zip || true      # it may be there already
   mac:
     runs-on: macos-15
     timeout-minutes: 30
@@ -66,3 +71,19 @@ jobs:
         with: {name: check-mac, path: check}
       - uses: actions/upload-artifact@v4
         with: {name: DockView-mac, path: "dist/*.dmg", compression-level: 0}
+      - name: Add to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
+        run: gh release upload "$GITHUB_REF_NAME" dist/*.dmg || true      # it may be there already
+  switch-module:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkita64
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -C switch-module
+      - run: |
+          cd switch-module/sd && find . -type f -exec ls -l {} + && test -s atmosphere/contents/420000000000D0CC/exefs.nsp
+      - uses: actions/upload-artifact@v4
+        with: {name: DockView-switch-module, path: switch-module/sd, if-no-files-found: error}

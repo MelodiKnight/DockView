@@ -10,6 +10,6 @@ pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, exclude_binaries=True, name="DockView", console=False, icon=ICON)
 out = COLLECT(exe, a.binaries, a.datas, name="DockView")
 if MAC:
-    app = BUNDLE(out, name="DockView.app", icon=ICON, bundle_identifier="local.dockview", version="1.0.0",
+    app = BUNDLE(out, name="DockView.app", icon=ICON, bundle_identifier="local.dockview", version="0.9.0",
         info_plist={"NSHighResolutionCapable": True, "LSApplicationCategoryType": "public.app-category.utilities",
                     "NSLocalNetworkUsageDescription": "DockView talks to your console over your home network."})
