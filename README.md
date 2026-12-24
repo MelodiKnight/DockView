@@ -32,6 +32,7 @@
 | 🎮 **Games and menus** | Games as 30 fps video, menus as clean pictures, both with sound |
 | ✨ **Sharper in 1080p** | Enlarged on your graphics card, with AI if you like ([ArtCNN](https://github.com/Artoriuz/ArtCNN)) |
 | 💬 **Discord activity** | Shows the game you're playing on your profile, with its icon, if you turn it on |
+| 🎒 **Discord without the PC** | With the add-on [DockView Go](https://github.com/MelodiKnight/DockView-Go), the console does it itself, also away from home |
 | 🪶 **Light** | Pictures stay on the graphics card, and scaling pauses while the window is hidden |
 
 ## Make it yours
@@ -140,6 +141,7 @@ Flatpak: `flatpak uninstall io.github.MelodiKnight.dockview`. Script: `./install
 - "Find my Switch" asks every address on your home network, and only when you press it.
 
 Discord activity is off until you turn it on. Then the game's name and how long you've played go to the Discord app on your computer, only while you're docked. The icon can come straight from your console, homebrew included: make a new webhook in a Discord server of your own (*Edit Channel → Integrations → Webhooks*) and paste its link into the settings. DockView stores each icon as that webhook's profile picture; anyone with the picture's link can open it. The link is stored in `settings.json`; keep it private, because anyone who has it can post in that channel.
+If DockView Go runs on the console, it takes care of Discord, and DockView on the PC stays quiet. So the game shows only once.
 
 Without a webhook, homebrew has no icon. For games, DockView then fetches two public lists of games about once a week and looks your game up on your own computer. The list in `data/` only has links to Nintendo's own server, made from [titledb](https://github.com/blawar/titledb).
 

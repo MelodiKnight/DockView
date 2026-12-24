@@ -43,4 +43,5 @@ void core_update(Core *c, const Reading *r, uint64_t ms);
 void core_move(Core *c, int dx, int dy);            // D-pad or stick press
 const char *core_screen(const Core *c);
 void core_name(char out[NAME_LEN], const char *in, size_t in_len, uint64_t id); // copy a title, or a fallback if unusable
+int core_go(const char *text);
 size_t core_json(const Core *c, uint64_t ms, char *out, size_t size);           // one line ending in \n; 0 if it does not fit

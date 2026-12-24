@@ -91,6 +91,13 @@ static void put_colour(Out *o, uint32_t c) {
     put(o, "\"#%02x%02x%02x\"", (unsigned)(c & 255), (unsigned)(c >> 8 & 255), (unsigned)(c >> 16 & 255));
 }
 
+// The status file of DockView Go: the time, then live, idle, error, login or off. 1: it takes care of Discord, 0: it doesn't, -1: unreadable
+int core_go(const char *text) {
+    const char *state = strchr(text, '\n');
+    if (!state || !strchr(state + 1, '\n')) return -1;
+    return !strncmp(state, "\nlive\n", 6) || !strncmp(state, "\nidle\n", 6);
+}
+
 size_t core_json(const Core *c, uint64_t ms, char *out, size_t size) {
     static const char *kinds[] = {"", "pro", "joycon_pair", "joycon_left", "joycon_right"};
     Out o = {out, size, false};
