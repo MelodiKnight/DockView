@@ -80,7 +80,7 @@
         "svcReturnFromException": "0x28",
         "svcGetInfo": "0x29",
         "svcWaitForAddress": "0x34",
-        "svcSignalToAddress": "0x35"
+        "svcSignalToAddress": "0x35", "svcMapTransferMemory": "0x51", "svcUnmapTransferMemory": "0x52"
       }
     },
     {
